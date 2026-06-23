@@ -1,0 +1,14 @@
+{
+  "name": "rrb-seed-scripts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Admin scripts for the RRB Course App (seed default Firebase accounts).",
+  "scripts": {
+    "seed": "node seed_accounts.js",
+    "delete-all": "node delete_all_users.js --yes"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "nodemailer": "^9.0.1"
+  }
+}

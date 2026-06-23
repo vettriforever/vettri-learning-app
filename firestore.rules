@@ -1,0 +1,112 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(db)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        userDoc().data.role == "admin";
+    }
+
+    // =========================
+    // USERS COLLECTION
+    // =========================
+    match /users/{userId} {
+
+      // Read: own profile OR admin
+      allow read: if isSignedIn() &&
+                  (request.auth.uid == userId || isAdmin());
+
+      // Create: only own document
+      allow create: if isSignedIn() &&
+                    request.auth.uid == userId;
+
+      // User can update anything EXCEPT role & isPremium
+      allow update: if isSignedIn() &&
+                    request.auth.uid == userId &&
+                    !request.resource.data.diff(resource.data)
+                      .affectedKeys()
+                      .hasAny(["role", "isPremium"]);
+
+      // Admin full control
+      allow update: if isAdmin();
+
+      allow delete: if false;
+    }
+
+    // =========================
+    // COURSES COLLECTION
+    // =========================
+    match /courses/{courseId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =========================
+    // PURCHASES COLLECTION
+    // (written on successful payment; source of truth for analytics)
+    // =========================
+    match /purchases/{purchaseId} {
+
+      // A signed-in user can record only their own purchase.
+      allow create: if isSignedIn() &&
+                    request.resource.data.userId == request.auth.uid &&
+                    request.resource.data.amount is number;
+
+      // Owner can read their own purchase; admin reads all (analytics).
+      allow read: if isAdmin() ||
+                  (isSignedIn() &&
+                   resource.data.userId == request.auth.uid);
+
+      // Purchases are immutable once written.
+      allow update, delete: if false;
+    }
+
+    // =========================
+    // QUIZZES COLLECTION
+    // =========================
+    match /quizzes/{quizId} {
+
+      // Any signed-in user can view/take quizzes.
+      allow read: if isSignedIn();
+
+      // Only admins create/edit/delete quizzes.
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =========================
+    // QUIZ RESULTS COLLECTION
+    // =========================
+    match /quizResults/{resultId} {
+
+      // A user can record only their own result.
+      allow create: if isSignedIn() &&
+                    request.resource.data.userId == request.auth.uid;
+
+      // Owner reads their own results; admin reads all.
+      allow read: if isAdmin() ||
+                  (isSignedIn() &&
+                   resource.data.userId == request.auth.uid);
+
+      // Results are immutable once written.
+      allow update, delete: if false;
+    }
+
+    // =========================
+    // DEFAULT DENY
+    // =========================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

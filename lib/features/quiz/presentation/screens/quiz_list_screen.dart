@@ -1,0 +1,364 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:rrb_course_app/core/di/providers.dart';
+import 'package:rrb_course_app/core/models/quiz_model.dart';
+
+class QuizListScreen extends ConsumerStatefulWidget {
+  /// '', 'rrb', 'ssc' or 'general_science'. When set, only that category's
+  /// quizzes are shown.
+  final String category;
+
+  /// Initial General-Science sub-category to filter by (optional).
+  final String subCategory;
+
+  const QuizListScreen({super.key, this.category = '', this.subCategory = ''});
+
+  @override
+  ConsumerState<QuizListScreen> createState() => _QuizListScreenState();
+}
+
+class _QuizListScreenState extends ConsumerState<QuizListScreen> {
+  late String _genSub; // 'all' or a specific sub-category
+
+  bool get _isGeneral => widget.category == 'general_science';
+
+  @override
+  void initState() {
+    super.initState();
+    _genSub = widget.subCategory.isEmpty ? 'all' : widget.subCategory;
+  }
+
+  String get _titleText {
+    switch (widget.category) {
+      case 'rrb':
+        return 'RRB Mock Tests';
+      case 'ssc':
+        return 'SSC Mock Tests';
+      case 'general_science':
+        return 'General Science';
+      default:
+        return 'Quiz Tests';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final quizService = ref.watch(quizServiceProvider);
+
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+              theme.colorScheme.surface,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 12, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.quiz_rounded,
+                          color: theme.colorScheme.primary),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(_titleText,
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.bold)),
+                    ),
+                    IconButton(
+                      tooltip: 'History',
+                      onPressed: () => context.push('/quiz-history'),
+                      icon: const Icon(Icons.history),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: StreamBuilder<List<QuizModel>>(
+                  stream: quizService.streamQuizzes(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    var quizzes = snapshot.data ?? [];
+
+                    // Scope to the selected category.
+                    if (widget.category.isNotEmpty) {
+                      quizzes = quizzes
+                          .where((q) => q.category == widget.category)
+                          .toList();
+                    }
+
+                    // Sub-category chips (General Science only).
+                    List<String> subs = const [];
+                    if (_isGeneral) {
+                      subs = quizzes
+                          .map((q) => q.subCategory)
+                          .where((s) => s.isNotEmpty)
+                          .toSet()
+                          .toList()
+                        ..sort();
+                      if (_genSub != 'all') {
+                        quizzes = quizzes
+                            .where((q) => q.subCategory == _genSub)
+                            .toList();
+                      }
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_isGeneral && subs.isNotEmpty)
+                          SizedBox(
+                            height: 44,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              children: [
+                                _FilterChip(
+                                  label: 'All',
+                                  selected: _genSub == 'all',
+                                  onTap: () =>
+                                      setState(() => _genSub = 'all'),
+                                ),
+                                for (final s in subs) ...[
+                                  const SizedBox(width: 8),
+                                  _FilterChip(
+                                    label: s,
+                                    selected: _genSub == s,
+                                    onTap: () => setState(() => _genSub = s),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: quizzes.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.quiz_outlined,
+                                          size: 64,
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant),
+                                      const SizedBox(height: 12),
+                                      Text('No quizzes here yet',
+                                          style: theme.textTheme.titleMedium),
+                                    ],
+                                  ),
+                                )
+                              : ListView.separated(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      20, 0, 20, 20),
+                                  itemCount: quizzes.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, i) {
+                                    final q = quizzes[i];
+                                    return _QuizCard(
+                                      title: q.title,
+                                      questions: q.totalQuestions,
+                                      duration: q.duration,
+                                      tag: _isGeneral
+                                          ? q.subCategory
+                                          : q.category,
+                                      description: q.description.isEmpty
+                                          ? '${q.totalMarks} marks'
+                                          : q.description,
+                                      onTap: () =>
+                                          context.push('/quiz/${q.id}'),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _FilterChip(
+      {required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+    );
+  }
+}
+
+class _QuizCard extends StatelessWidget {
+  final String title;
+  final int questions;
+  final int duration;
+  final String description;
+  final String tag;
+  final VoidCallback onTap;
+
+  const _QuizCard({
+    required this.title,
+    required this.questions,
+    required this.duration,
+    required this.description,
+    required this.tag,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.shadow.withValues(alpha: 0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.quiz_rounded,
+                      color: Colors.orange, size: 28),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(title,
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600)),
+                          ),
+                          if (tag.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(tag.toUpperCase(),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _InfoChip(
+                              icon: Icons.help_outline, label: '$questions Q'),
+                          const SizedBox(width: 8),
+                          _InfoChip(
+                              icon: Icons.timer_outlined,
+                              label: '$duration min'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right,
+                    color: theme.colorScheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _InfoChip({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHighest
+            .withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon,
+              size: 14,
+              color: Theme.of(context).colorScheme.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Text(label, style: Theme.of(context).textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+}

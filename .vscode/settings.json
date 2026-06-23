@@ -1,0 +1,12 @@
+{
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "terminal.integrated.profiles.windows": {
+    "PowerShell": {
+      "path": "powershell.exe",
+      "args": ["-NoProfile"]
+    },
+    "Command Prompt": {
+      "path": "cmd.exe"
+    }
+  }
+}
