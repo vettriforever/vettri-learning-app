@@ -1,70 +1,41 @@
 {
   "project_info": {
-    "project_number": "709296904372",
-    "project_id": "rrb-preparation-app",
-    "storage_bucket": "rrb-preparation-app.firebasestorage.app"
+    "project_number": "713386596736",
+    "project_id": "vettri-academy-v2",
+    "storage_bucket": "vettri-academy-v2.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:709296904372:android:e635a5d01e6fe053389fe1",
-        "android_client_info": {
-          "package_name": "com.rrb.rrb_course_app"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "709296904372-3rc8h0gmiv7krvcbq1jrmf3ponelhj22.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.rrb.rrb_course_app",
-            "certificate_hash": "6d87f71e2f8320f6ff2244d3a944b6d0a8b7e8d9"
-          }
-        },
-        {
-          "client_id": "709296904372-qd7b3lc6as5gd4e4n6loc7o3eu8omrpu.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyD6VfMB22_-P4OoCoNf_F1yDWdDLK6m8WQ"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "709296904372-qd7b3lc6as5gd4e4n6loc7o3eu8omrpu.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:709296904372:android:360716fb7bb03626389fe1",
+        "mobilesdk_app_id": "1:713386596736:android:8d71bf30429883bbf30965",
         "android_client_info": {
           "package_name": "com.vettriforever.rrbapp"
         }
       },
       "oauth_client": [
         {
-          "client_id": "709296904372-qd7b3lc6as5gd4e4n6loc7o3eu8omrpu.apps.googleusercontent.com",
+          "client_id": "713386596736-e5jsumcl3ecgi36vpck2ic0m102tmv4p.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vettriforever.rrbapp",
+            "certificate_hash": "6d87f71e2f8320f6ff2244d3a944b6d0a8b7e8d9"
+          }
+        },
+        {
+          "client_id": "713386596736-5r01p796j0p7i4176bv6ntd0qe98s6ak.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyD6VfMB22_-P4OoCoNf_F1yDWdDLK6m8WQ"
+          "current_key": "AIzaSyCyPBxuzbEDwBqn34FPsxHLObQF3-SGzfQ"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "709296904372-qd7b3lc6as5gd4e4n6loc7o3eu8omrpu.apps.googleusercontent.com",
+              "client_id": "713386596736-5r01p796j0p7i4176bv6ntd0qe98s6ak.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

@@ -100,10 +100,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                   'app_icon/logo.png',
                   width: 120,
                   height: 120,
+                  fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 32),
                 Text(
-                  'Vettri Learning',
+                  'Vettri Academy',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

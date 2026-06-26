@@ -25,6 +25,29 @@ String authErrorMessage(Object e) {
     }
   }
   final msg = e.toString();
+  // Network / DNS failures (flaky connection): surface a clear, actionable
+  // message instead of a generic "authentication failed".
+  final lower = msg.toLowerCase();
+  if (lower.contains('network') ||
+      lower.contains('unable to resolve host') ||
+      lower.contains('unknownhost') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('connection') ||
+      lower.contains('timed out') ||
+      lower.contains('timeout')) {
+    return 'Network error. Check your connection and try again.';
+  }
+  // String fallbacks for when the reCAPTCHA wrapper strips the error code and
+  // only the message survives.
+  if (lower.contains('already in use')) {
+    return 'Email already in use. Try signing in instead.';
+  }
+  if (lower.contains('password is invalid') ||
+      lower.contains('no user record') ||
+      lower.contains('invalid-credential') ||
+      lower.contains('incorrect')) {
+    return 'Invalid email or password. Please try again.';
+  }
   // Handle known Firebase Auth platform bridge (Pigeon) type cast bug:
   // treat it as a generic failure rather than telling user to reinstall.
   if (msg.contains('PigeonUserDetails') ||

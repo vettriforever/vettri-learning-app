@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Terms & Conditions for the Vettri Learning app.
+/// Terms & Conditions for the Vettri Academy app.
 ///
 /// PRODUCTION TODO: Have these terms reviewed by legal counsel and update the
 /// company name, contact email and effective date below before publishing.
@@ -36,7 +36,7 @@ class TermsScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Please read these Terms & Conditions ("Terms") carefully before '
-            'using the Vettri Learning App ("App"), distributed through the Google '
+            'using the Vettri Academy App ("App"), distributed through the Google '
             'Play Store. By downloading, creating an account, or using the App '
             'you agree to be bound by these Terms and by the Google Play Terms '
             'of Service.',
@@ -112,7 +112,7 @@ const List<_Section> _sections = [
     '6. Courses & Content',
     'All study materials, mock tests, PDFs, videos and other content are '
         'provided for your personal, non-commercial exam preparation only. '
-        'Content is owned by Vettri Learning or its licensors and is protected by '
+        'Content is owned by Vettri Academy or its licensors and is protected by '
         'copyright. You may not copy, redistribute, resell, screen-record or '
         'publicly share any content without our written permission.',
   ),
@@ -152,7 +152,7 @@ const List<_Section> _sections = [
     'The App and its content are provided "as is" for educational purposes. '
         'While we strive for accuracy, we do not guarantee the materials are '
         'error-free or that using the App will produce any particular exam '
-        'outcome. To the maximum extent permitted by law, Vettri Learning shall not '
+        'outcome. To the maximum extent permitted by law, Vettri Academy shall not '
         'be liable for any indirect, incidental or consequential damages arising '
         'from your use of, or inability to use, the App.',
   ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Centralised design system for Vettri Learning.
+/// Centralised design system for Vettri Academy.
 ///
 /// The palette is built around the brand's deep-red "V" mark so every screen
 /// (which reads from [ColorScheme]) adopts the brand identity automatically.

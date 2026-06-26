@@ -6,6 +6,10 @@ abstract class AuthRepository {
 
   Future<UserModel?> signInWithEmail(String email, String password);
   Future<UserModel?> signUpWithEmail(String email, String password);
+
+  /// Sends a password-reset email to [email] (no-op if the address has no
+  /// email/password account, which Firebase silently ignores).
+  Future<void> sendPasswordResetEmail(String email);
   Future<UserModel?> signInWithGoogle();
   Future<void> signOut();
   Future<void> updateProfile({String? displayName, String? photoUrl});

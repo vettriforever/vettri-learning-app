@@ -47,6 +47,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _forgotPassword() async {
+    final email = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _ForgotPasswordDialog(initialEmail: _emailController.text.trim()),
+    );
+
+    if (email == null || email.isEmpty || !mounted) return;
+
+    setState(() { _isLoading = true; _errorMessage = null; });
+    try {
+      await ref.read(authRepositoryProvider).sendPasswordResetEmail(email);
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Password reset link sent to $email')),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() { _errorMessage = authErrorMessage(e); _isLoading = false; });
+    }
+  }
+
   Future<void> _signInWithGoogle() async {
     setState(() { _isLoading = true; _errorMessage = null; });
     try {
@@ -146,11 +168,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         'app_icon/logo.png',
                         width: 84,
                         height: 84,
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
                   const SizedBox(height: 28),
-                  Text('Vettri Learning', textAlign: TextAlign.center,
+                  Text('Vettri Academy', textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Text('Sign in to continue learning', textAlign: TextAlign.center,
@@ -193,7 +216,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     validator: (v) => v == null || v.isEmpty ? 'Enter your password' : null,
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 4),
+                  // Forgot Password Link
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _isLoading ? null : _forgotPassword,
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   // Login Button
                   FilledButton(
                     onPressed: _isLoading ? null : _login,
@@ -245,6 +277,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.colorScheme.primary, width: 2)),
+    );
+  }
+}
+
+/// Reset-password dialog. Kept as its own StatefulWidget so its
+/// TextEditingController is disposed when the dialog unmounts (after the close
+/// animation) rather than synchronously after `showDialog` returns — disposing
+/// it early triggers a "used after disposed" error during the dialog transition.
+class _ForgotPasswordDialog extends StatefulWidget {
+  const _ForgotPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialEmail);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() => Navigator.pop(context, _controller.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      // scrollable so the content doesn't overflow when the keyboard opens.
+      scrollable: true,
+      title: const Text('Reset password'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Enter your account email and we'll send you a link to reset your password."),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controller,
+            keyboardType: TextInputType.emailAddress,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              prefixIcon: Icon(Icons.email_outlined),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _submit, child: const Text('Send link')),
+      ],
     );
   }
 }

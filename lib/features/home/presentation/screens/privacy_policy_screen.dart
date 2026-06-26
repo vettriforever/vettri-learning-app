@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Privacy Policy for the Vettri Learning app.
+/// Privacy Policy for the Vettri Academy app.
 ///
 /// PRODUCTION TODO: Have this policy reviewed by legal counsel and update the
 /// company name, contact email and effective date below before publishing.
@@ -35,8 +35,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'This Privacy Policy explains how Vettri Learning ("we", "us") collects, '
-            'uses and protects your information when you use the Vettri Learning App '
+            'This Privacy Policy explains how Vettri Academy ("we", "us") collects, '
+            'uses and protects your information when you use the Vettri Academy App '
             '("App"), distributed through the Google Play Store. By using the App '
             'you agree to the practices described in this policy.',
             style: theme.textTheme.bodyMedium,

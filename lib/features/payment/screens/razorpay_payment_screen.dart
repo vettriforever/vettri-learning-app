@@ -114,7 +114,7 @@ class _RazorpayPaymentScreenState extends ConsumerState<RazorpayPaymentScreen> {
       'key': kRazorpayKeyId,
       'amount': amountInPaise,
       'currency': 'INR',
-      'name': 'RRB Academy',
+      'name': 'Vettri Academy',
       'description': _courseTitle ?? 'Course Purchase',
       'prefill': {
         'contact': '',

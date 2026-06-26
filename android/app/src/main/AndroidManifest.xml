@@ -5,7 +5,7 @@
          photo picker / Storage Access Framework, which need no permission. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <application
-        android:label="Vettri Learning"
+        android:label="Vettri Academy"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -39,7 +39,7 @@
         <!-- Google Sign-In -->
         <meta-data
             android:name="com.google.android.gms.auth.api.signin.clientId"
-            android:value="709296904372-qd7b3lc6as5gd4e4n6loc7o3eu8omrpu.apps.googleusercontent.com"/>
+            android:value="713386596736-5r01p796j0p7i4176bv6ntd0qe98s6ak.apps.googleusercontent.com"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
