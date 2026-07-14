@@ -1,4 +1,4 @@
-package com.rrb.rrb_course_app
+package com.vettriforever.rrbapp
 
 import io.flutter.embedding.android.FlutterActivity
 

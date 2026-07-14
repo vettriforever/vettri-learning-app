@@ -17,6 +17,18 @@ class FirebaseAuthRepository implements AuthRepository {
     );
   }
 
+  /// Known firebase_auth platform-channel ("Pigeon") bug: certain plugin
+  /// versions throw `type 'List<Object?>' is not a subtype of type
+  /// 'PigeonUserDetails?'` while *decoding a successful* sign-in/sign-up result.
+  /// The auth itself succeeds — `currentUser` is populated — so we treat this
+  /// specific error as success instead of surfacing a bogus failure.
+  bool _isPigeonTypeCastBug(Object e) {
+    final msg = e.toString();
+    return msg.contains('PigeonUserDetails') ||
+        (msg.contains('List<Object') && msg.contains('type cast')) ||
+        (msg.contains('List<Object') && msg.contains('subtype'));
+  }
+
   @override
   Stream<UserModel?> get authStateChanges =>
       _firebaseAuth.authStateChanges().map(_userFromFirebase);
@@ -26,26 +38,51 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<UserModel?> signInWithEmail(String email, String password) async {
-    final credential = await _firebaseAuth.signInWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
-    return _userFromFirebase(credential.user);
+    try {
+      final credential = await _firebaseAuth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      return _userFromFirebase(credential.user);
+    } catch (e) {
+      // Pigeon bug: sign-in actually succeeded; fall back to the current user.
+      if (_isPigeonTypeCastBug(e) && _firebaseAuth.currentUser != null) {
+        return _userFromFirebase(_firebaseAuth.currentUser);
+      }
+      rethrow;
+    }
   }
 
   @override
   Future<UserModel?> signUpWithEmail(String email, String password) async {
-    final credential = await _firebaseAuth.createUserWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
+    User? user;
+    try {
+      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      user = credential.user;
+    } catch (e) {
+      // Pigeon bug: the account was created even though the result failed to
+      // decode. Recover the freshly-created user instead of failing signup.
+      if (_isPigeonTypeCastBug(e) && _firebaseAuth.currentUser != null) {
+        user = _firebaseAuth.currentUser;
+      } else {
+        rethrow;
+      }
+    }
     // Kick off the verification email, but never let an email-delivery problem
     // (e.g. a misconfigured SMTP provider) fail the whole signup. The account is
     // already created; the user can resend from the verify screen.
     try {
-      await credential.user?.sendEmailVerification();
+      await user?.sendEmailVerification();
     } catch (_) {/* ignored — retryable from the verify-email screen */}
-    return _userFromFirebase(credential.user);
+    return _userFromFirebase(user);
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    await _firebaseAuth.sendPasswordResetEmail(email: email);
   }
 
   @override
@@ -63,7 +100,20 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<bool> reloadAndCheckEmailVerified() async {
     final user = _firebaseAuth.currentUser;
     if (user == null) return false;
-    await user.reload();
+    // reload() can throw the Pigeon type-cast bug even though the native reload
+    // succeeds. Swallow that specific error and read the refreshed state below.
+    try {
+      await user.reload();
+    } catch (e) {
+      if (!_isPigeonTypeCastBug(e)) rethrow;
+    }
+    // Force a token refresh too — this reaches the server independently of
+    // reload() and updates emailVerified reliably; also Pigeon-guarded.
+    try {
+      await user.getIdToken(true);
+    } catch (e) {
+      if (!_isPigeonTypeCastBug(e)) {/* network etc. — state read below */}
+    }
     return _firebaseAuth.currentUser?.emailVerified ?? false;
   }
 
@@ -78,8 +128,16 @@ class FirebaseAuthRepository implements AuthRepository {
       idToken: googleAuth.idToken,
     );
 
-    final userCredential = await _firebaseAuth.signInWithCredential(credential);
-    return _userFromFirebase(userCredential.user);
+    try {
+      final userCredential = await _firebaseAuth.signInWithCredential(credential);
+      return _userFromFirebase(userCredential.user);
+    } catch (e) {
+      // Pigeon bug: credential sign-in succeeded; fall back to the current user.
+      if (_isPigeonTypeCastBug(e) && _firebaseAuth.currentUser != null) {
+        return _userFromFirebase(_firebaseAuth.currentUser);
+      }
+      rethrow;
+    }
   }
 
   @override

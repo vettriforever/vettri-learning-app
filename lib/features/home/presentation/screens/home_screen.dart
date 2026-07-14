@@ -60,11 +60,12 @@ class HomeScreen extends ConsumerWidget {
                             'app_icon/logo.png',
                             width: 32,
                             height: 32,
+                            fit: BoxFit.contain,
                           ),
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          'Vettri Learning',
+                          'Vettri Academy',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: Colors.white,

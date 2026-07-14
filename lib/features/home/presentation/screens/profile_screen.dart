@@ -428,7 +428,7 @@ class ProfileScreen extends ConsumerWidget {
               child: Icon(Icons.school, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(width: 12),
-            const Text('Vettri Learning'),
+            const Text('Vettri Academy'),
           ],
         ),
         content: const Column(

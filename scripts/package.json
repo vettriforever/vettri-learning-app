@@ -5,7 +5,9 @@
   "description": "Admin scripts for the RRB Course App (seed default Firebase accounts).",
   "scripts": {
     "seed": "node seed_accounts.js",
-    "delete-all": "node delete_all_users.js --yes"
+    "delete-all": "node delete_all_users.js --yes",
+    "migrate": "node migrate_project.js",
+    "migrate:commit": "node migrate_project.js --commit"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",

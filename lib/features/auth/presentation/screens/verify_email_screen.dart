@@ -15,7 +15,8 @@ class VerifyEmailScreen extends ConsumerStatefulWidget {
   ConsumerState<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
 }
 
-class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
+class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen>
+    with WidgetsBindingObserver {
   Timer? _pollTimer;
   Timer? _cooldownTimer;
   int _cooldown = 0;
@@ -24,6 +25,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Quietly poll Firebase so the screen advances on its own once the user
     // taps the link in their inbox.
     _pollTimer = Timer.periodic(
@@ -36,7 +38,18 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The user typically taps the verification link in their email/browser and
+    // then switches back here. Check immediately on resume so we redirect into
+    // the app right away instead of waiting for the next poll tick.
+    if (state == AppLifecycleState.resumed) {
+      _checkVerified(silent: true);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     _cooldownTimer?.cancel();
     super.dispose();

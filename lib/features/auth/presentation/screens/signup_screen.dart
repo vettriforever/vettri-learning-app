@@ -110,6 +110,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     'app_icon/logo.png',
                     width: 90,
                     height: 90,
+                    fit: BoxFit.contain,
                   ),
                   const SizedBox(height: 24),
                   Text('Create Account', textAlign: TextAlign.center,

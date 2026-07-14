@@ -71,7 +71,7 @@ class HelpScreen extends StatelessWidget {
                           onTap: () => _launch(Uri(
                             scheme: 'mailto',
                             path: supportEmail,
-                            query: 'subject=RRB Course App Support',
+                            query: 'subject=Vettri Academy App Support',
                           )),
                         ),
                       ),

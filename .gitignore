@@ -49,6 +49,7 @@ app.*.map.json
 
 # Seed scripts secrets / deps
 scripts/serviceAccountKey.json
+scripts/serviceAccountKey.target.json
 scripts/node_modules/
 
 # Firebase admin SDK keys (any name)
