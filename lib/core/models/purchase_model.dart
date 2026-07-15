@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// A completed course purchase, recorded when a Razorpay payment succeeds.
-/// This is the source of truth for revenue & sales analytics.
+/// A completed course purchase, recorded when a Google Play Billing purchase
+/// succeeds. This is the source of truth for revenue & sales analytics.
 class PurchaseModel {
   final String id;
   final String userId;
@@ -9,7 +9,7 @@ class PurchaseModel {
   final String courseId;
   final String? courseTitle;
   final double amount; // actual amount paid (₹)
-  final String? paymentId; // Razorpay payment id
+  final String? paymentId; // Google Play purchase id
   final DateTime? createdAt;
 
   const PurchaseModel({

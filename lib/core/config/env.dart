@@ -24,10 +24,6 @@ class Env {
           ? dotenv.maybeGet(key)!.trim()
           : fallback;
 
-  // ── Razorpay ──────────────────────────────────────────────────────────────
-  static String get razorpayKeyId =>
-      _get('RAZORPAY_KEY_ID', fallback: 'rzp_test_SNvG18dqkDce77');
-
   // ── AWS S3 (uploads via Cognito Identity Pool temp credentials) ─────────────
   /// AWS region of the S3 bucket + Cognito pool, e.g. `ap-south-1`.
   static String get awsRegion => _get('AWS_REGION');

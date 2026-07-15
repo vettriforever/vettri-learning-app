@@ -154,8 +154,6 @@ class AppRouter {
                     path: 'pay/:courseId',
                     builder: (context, state) {
                       final courseId = state.pathParameters['courseId']!;
-                      // Google Play Billing (Play Store compliant). Razorpay is
-                      // retained for Phase 3 (user-choice billing).
                       return PlayBillingPaymentScreen(courseId: courseId);
                     },
                   ),

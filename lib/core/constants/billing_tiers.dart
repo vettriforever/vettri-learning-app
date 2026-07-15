@@ -5,9 +5,6 @@
 /// We therefore constrain every paid item to one of these tiers. Each tier maps
 /// to a Google Play product id that MUST be created in the Play Console with the
 /// SAME price (an in-app product, e.g. `course_tier_199` priced at ₹199).
-///
-/// Razorpay (user-choice billing) charges the same [amount] directly, so the two
-/// payment paths stay in sync.
 class PriceTier {
   final int amount; // whole rupees (₹)
   final String productId; // Google Play product id (create in Play Console)
