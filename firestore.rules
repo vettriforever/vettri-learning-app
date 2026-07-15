@@ -39,7 +39,10 @@ service cloud.firestore {
       // Admin full control
       allow update: if isAdmin();
 
-      allow delete: if false;
+      // Owner may delete their own profile. Google Play requires an in-app
+      // account-deletion path for apps with accounts; see
+      // https://vettri-academy-v2.web.app/delete-account
+      allow delete: if isSignedIn() && request.auth.uid == userId;
     }
 
     // =========================
@@ -98,8 +101,13 @@ service cloud.firestore {
                   (isSignedIn() &&
                    resource.data.userId == request.auth.uid);
 
-      // Results are immutable once written.
-      allow update, delete: if false;
+      // Results are immutable — a score can never be edited after the fact.
+      allow update: if false;
+
+      // ...but the owner may erase their own history when deleting their
+      // account. Admins are not granted delete: results back the analytics.
+      allow delete: if isSignedIn() &&
+                    resource.data.userId == request.auth.uid;
     }
 
     // =========================

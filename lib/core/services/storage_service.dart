@@ -66,10 +66,56 @@ class StorageService {
     );
   }
 
-  /// Kept for API compatibility. Deleting requires `s3:DeleteObject` on the
-  /// Cognito role; left as a no-op so the upload role can stay write-only.
-  Future<void> deleteProfileImage(String imageUrl) async {
-    // intentionally no-op
+  /// Deletes a profile image previously returned by [uploadProfileImage].
+  ///
+  /// Requires `s3:DeleteObject` on `profiles/*` for the Cognito role. Returns
+  /// `false` instead of throwing when the object can't be removed (wrong host,
+  /// missing permission, network error) so that account deletion is never
+  /// blocked by a storage failure — the caller decides how to report it.
+  Future<bool> deleteProfileImage(String imageUrl) async {
+    final key = _profileKeyFromUrl(imageUrl);
+    if (key == null) return false;
+
+    try {
+      final credentials = await _getCredentials();
+      final signer = AWSSigV4Signer(
+        credentialsProvider: AWSCredentialsProvider(credentials),
+      );
+      final scope = AWSCredentialScope(region: _region, service: AWSService.s3);
+      final uri = Uri.parse('https://$_bucket.s3.$_region.amazonaws.com/$key');
+
+      final signed = await signer.sign(
+        AWSHttpRequest.delete(uri),
+        credentialScope: scope,
+        serviceConfiguration: S3ServiceConfiguration(),
+      );
+      final response = await signed.send().response;
+
+      // S3 returns 204 on delete; 404 means it is already gone, which is the
+      // outcome we wanted either way.
+      final ok = response.statusCode == 204 ||
+          response.statusCode == 200 ||
+          response.statusCode == 404;
+      _log(ok
+          ? '[delete] profile image removed: $key'
+          : '[delete] profile image FAILED (${response.statusCode}): $key');
+      return ok;
+    } catch (e) {
+      _log('[delete] profile image ERROR: $e');
+      return false;
+    }
+  }
+
+  /// Extracts the S3 object key from one of our own profile-image URLs.
+  ///
+  /// Returns null for anything we did not upload — notably the Google account
+  /// photo URL that Google Sign-In supplies, which must never be touched.
+  String? _profileKeyFromUrl(String imageUrl) {
+    if (_bucket.isEmpty || _region.isEmpty) return null;
+    final uri = Uri.tryParse(imageUrl);
+    if (uri == null || !uri.host.startsWith('$_bucket.s3.')) return null;
+    final key = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
+    return key.startsWith('profiles/') ? key : null;
   }
 
   // ── Cognito Identity Pool → temporary AWS credentials ──────────────────────

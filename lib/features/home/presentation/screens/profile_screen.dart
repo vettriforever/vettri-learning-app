@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:rrb_course_app/core/di/providers.dart';
+import 'package:rrb_course_app/features/auth/domain/repositories/auth_repository.dart';
 
 // State provider for profile update loading
 final profileUpdateProvider = StateProvider<bool>((ref) => false);
@@ -238,6 +239,13 @@ class ProfileScreen extends ConsumerWidget {
                           subtitle: 'App version and info',
                           onTap: () => _showAboutDialog(context),
                         ),
+                        _MenuTile(
+                          icon: Icons.delete_forever_outlined,
+                          title: 'Delete Account',
+                          subtitle: 'Permanently delete your account and data',
+                          destructive: true,
+                          onTap: () => _confirmDeleteAccount(context, ref),
+                        ),
                       ],
                     ),
                   ),
@@ -412,6 +420,171 @@ class ProfileScreen extends ConsumerWidget {
     }
   }
 
+  /// Account deletion, as required by Google Play for apps with accounts.
+  /// What is removed and what is kept is documented at
+  /// https://vettri-academy-v2.web.app/delete-account — keep the two in step.
+  Future<void> _confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
+    final user = ref.read(currentUserProvider).valueOrNull;
+    if (user == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Delete account?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('This permanently deletes:'),
+            const SizedBox(height: 8),
+            const Text('• Your profile and photo\n'
+                '• Your mock test history and scores\n'
+                '• Access to any courses you have bought'),
+            const SizedBox(height: 12),
+            Text(
+              'This cannot be undone, and it is not a refund request. To ask '
+              'for a refund, use Google Play before deleting your account.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Records of purchases are kept for tax and accounting, as '
+              'explained on our account deletion page.',
+              style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    await _runDeletion(context, ref, user.id);
+  }
+
+  Future<void> _runDeletion(
+      BuildContext context, WidgetRef ref, String uid) async {
+    final messenger = ScaffoldMessenger.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final result =
+          await ref.read(accountDeletionServiceProvider).deleteCurrentAccount(uid);
+
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+      ref.read(userRefreshProvider.notifier).state++;
+
+      messenger.showSnackBar(SnackBar(
+        content: Text(result.photoRemoved
+            ? 'Your account has been deleted.'
+            : 'Your account has been deleted. Your profile photo could not be '
+                'removed automatically — email us and we will delete it.'),
+      ));
+      if (context.mounted) context.go('/login');
+    } on ReauthRequiredException {
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+      if (!context.mounted) return;
+      // Firebase wants a fresh sign-in before it will delete the account.
+      // Nothing has been deleted at this point — deleting the auth account is
+      // the last step — so it is safe to re-auth and try again.
+      final ok = await _reauthenticate(context, ref);
+      if (ok && context.mounted) await _runDeletion(context, ref, uid);
+    } catch (e) {
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+      messenger.showSnackBar(SnackBar(
+        content: Text('Could not delete your account: $e'),
+        backgroundColor: Colors.red,
+      ));
+    }
+  }
+
+  /// Re-authenticates using whichever provider the account is linked to.
+  /// Returns true when the user is freshly authenticated.
+  Future<bool> _reauthenticate(BuildContext context, WidgetRef ref) async {
+    final auth = ref.read(authRepositoryProvider);
+    final providers = auth.signInProviders;
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      if (providers.contains('google.com')) {
+        await auth.reauthenticateWithGoogle();
+        return true;
+      }
+
+      final password = await _askPassword(context);
+      if (password == null || password.isEmpty) return false;
+      await auth.reauthenticateWithPassword(password);
+      return true;
+    } on ReauthRequiredException {
+      return false; // user cancelled the Google chooser
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+        content: Text('Could not verify it is you: $e'),
+        backgroundColor: Colors.red,
+      ));
+      return false;
+    }
+  }
+
+  Future<String?> _askPassword(BuildContext context) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Confirm your password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('For your security, enter your password to confirm you '
+                'want to delete this account.'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: (v) => Navigator.pop(ctx, v),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showAboutDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -455,16 +628,21 @@ class _MenuTile extends StatelessWidget {
   final String subtitle;
   final VoidCallback onTap;
 
+  /// Tints the tile red — for actions the user cannot undo.
+  final bool destructive;
+
   const _MenuTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.destructive = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final accent = destructive ? theme.colorScheme.error : theme.colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -483,10 +661,12 @@ class _MenuTile extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer,
+                    color: destructive
+                        ? theme.colorScheme.errorContainer
+                        : theme.colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, color: theme.colorScheme.primary, size: 22),
+                  child: Icon(icon, color: accent, size: 22),
                 ),
                 const SizedBox(width: 16),
                 Expanded(

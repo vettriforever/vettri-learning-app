@@ -149,6 +149,72 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  List<String> get signInProviders =>
+      _firebaseAuth.currentUser?.providerData
+          .map((info) => info.providerId)
+          .toList() ??
+      const [];
+
+  @override
+  Future<void> reauthenticateWithPassword(String password) async {
+    final user = _firebaseAuth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      throw ReauthRequiredException();
+    }
+    final credential =
+        EmailAuthProvider.credential(email: email, password: password);
+    try {
+      await user.reauthenticateWithCredential(credential);
+    } catch (e) {
+      // Pigeon bug: the re-auth succeeded but decoding the result failed.
+      if (!_isPigeonTypeCastBug(e)) rethrow;
+    }
+  }
+
+  @override
+  Future<void> reauthenticateWithGoogle() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) throw ReauthRequiredException();
+
+    // Sign out first so the account chooser always appears — re-auth must be a
+    // deliberate act, not a silent one.
+    await _googleSignIn.signOut();
+    final googleUser = await _googleSignIn.signIn();
+    if (googleUser == null) throw ReauthRequiredException(); // cancelled
+
+    final googleAuth = await googleUser.authentication;
+    final credential = GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+    try {
+      await user.reauthenticateWithCredential(credential);
+    } catch (e) {
+      if (!_isPigeonTypeCastBug(e)) rethrow;
+    }
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return;
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') throw ReauthRequiredException();
+      rethrow;
+    } catch (e) {
+      // Pigeon bug: the account was deleted even though decoding failed.
+      if (!_isPigeonTypeCastBug(e)) rethrow;
+    }
+    // Drop the cached Google session too, so the next sign-in starts clean.
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {/* the account is already gone; nothing to recover */}
+  }
+
+  @override
   Future<void> updateProfile({String? displayName, String? photoUrl}) async {
     final user = _firebaseAuth.currentUser;
     if (user == null) return;

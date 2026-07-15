@@ -103,6 +103,34 @@ class FirestoreService {
         snap.docs.map((d) => _userFromMap(d.id, d.data())).toList());
   }
 
+  /// Deletes everything we hold for [uid]: their profile document and every
+  /// mock-test result they recorded.
+  ///
+  /// Purchase records are deliberately **kept** — they are needed for
+  /// accounting, tax and refund handling, and this is disclosed to users on the
+  /// account-deletion page. They identify a purchase, not a live account.
+  ///
+  /// Must run while the user is still signed in; the security rules only permit
+  /// a user to delete their own data.
+  Future<void> deleteUserData(String uid) async {
+    final results = await _firestore
+        .collection('quizResults')
+        .where('userId', isEqualTo: uid)
+        .get();
+
+    // A write batch is capped at 500 operations, so chunk it.
+    const chunk = 400;
+    for (var i = 0; i < results.docs.length; i += chunk) {
+      final batch = _firestore.batch();
+      for (final doc in results.docs.skip(i).take(chunk)) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
+
+    await _firestore.collection(_users).doc(uid).delete();
+  }
+
   Future<void> addCourseToPurchased(String uid, String courseId) async {
     final ref = _firestore.collection(_users).doc(uid);
     await ref.update({

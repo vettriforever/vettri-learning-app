@@ -1,5 +1,13 @@
 import '../models/user_model.dart';
 
+/// Thrown when Firebase refuses a sensitive operation (such as deleting the
+/// account) because the sign-in is too old, or when a required re-auth flow was
+/// cancelled by the user.
+class ReauthRequiredException implements Exception {
+  @override
+  String toString() => 'Please sign in again to continue.';
+}
+
 abstract class AuthRepository {
   Stream<UserModel?> get authStateChanges;
   UserModel? get currentUser;
@@ -23,4 +31,22 @@ abstract class AuthRepository {
   /// Reloads the current user from Firebase and returns the fresh
   /// email-verified status.
   Future<bool> reloadAndCheckEmailVerified();
+
+  /// Provider ids linked to the signed-in account, e.g. `password`,
+  /// `google.com`. Empty when signed out. Used to pick a re-auth flow.
+  List<String> get signInProviders;
+
+  /// Re-authenticates an email/password account.
+  Future<void> reauthenticateWithPassword(String password);
+
+  /// Re-authenticates by running the Google sign-in flow again.
+  /// Throws [ReauthRequiredException] if the user cancels.
+  Future<void> reauthenticateWithGoogle();
+
+  /// Permanently deletes the signed-in Firebase account.
+  ///
+  /// Firestore and storage data must be removed *before* calling this, while
+  /// the user is still authenticated — the security rules require it.
+  /// Throws [ReauthRequiredException] when Firebase wants a fresh sign-in.
+  Future<void> deleteAccount();
 }
