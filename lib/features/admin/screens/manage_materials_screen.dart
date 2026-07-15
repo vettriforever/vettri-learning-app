@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:rrb_course_app/core/di/providers.dart';
 import 'package:rrb_course_app/core/models/course_model.dart';
+import 'package:rrb_course_app/core/models/quiz_model.dart';
 import 'package:rrb_course_app/core/services/firestore_service.dart';
 import 'package:rrb_course_app/core/services/storage_service.dart';
 
@@ -133,6 +134,13 @@ class _CategoryTabView extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: _sections.map((section) {
+            // Mock tests are interactive quizzes (in the `quizzes` collection),
+            // not CourseModel docs — render the dedicated quiz section, which
+            // creates via the quiz builder (with Import-from-PDF) and lists the
+            // quizzes for this category.
+            if (section.defaultType == 'test') {
+              return _QuizSectionCard(section: section, category: category);
+            }
             final items = allItems
                 .where((m) => section.matches(m.type, m.isPaid))
                 .toList();
@@ -313,6 +321,217 @@ class _SectionCard extends StatelessWidget {
             child: const Text('Delete'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── Mock-test section (interactive quizzes) ──────────────────────────────────
+// Mock tests are real interactive quizzes stored in the `quizzes` collection —
+// not CourseModel docs. "Add" opens the quiz creator (which supports
+// Import-from-PDF); the list shows the quizzes for this category with delete.
+class _QuizSectionCard extends ConsumerWidget {
+  final _Section section;
+  final _Category category;
+
+  const _QuizSectionCard({required this.section, required this.category});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final quizService = ref.watch(quizServiceProvider);
+
+    return StreamBuilder<List<QuizModel>>(
+      stream: quizService.streamQuizzes(),
+      builder: (context, snapshot) {
+        final isLoading = snapshot.connectionState == ConnectionState.waiting;
+        final quizzes = (snapshot.data ?? [])
+            .where((q) => q.category == category.key)
+            .toList();
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 20),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Section header
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: section.color.withValues(alpha: 0.1),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(16)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: section.color.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child:
+                          Icon(section.icon, color: section.color, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            section.label,
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            '${quizzes.length} quiz${quizzes.length == 1 ? '' : 'zes'}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () => context.push('/admin/quizzes/create',
+                          extra: category.key),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: section.color,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Items
+              if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (quizzes.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Center(
+                    child: Text(
+                      'No mock tests yet. Tap Add to create one — you can import '
+                      'questions from a PDF.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(12),
+                  itemCount: quizzes.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) => _QuizTile(
+                    quiz: quizzes[index],
+                    sectionColor: section.color,
+                    onDelete: () =>
+                        _confirmDeleteQuiz(context, ref, quizzes[index]),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _confirmDeleteQuiz(BuildContext context, WidgetRef ref, QuizModel quiz) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Delete mock test'),
+        content: Text('Delete "${quiz.title}"? This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              await ref.read(quizServiceProvider).deleteQuiz(quiz.id);
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            style: FilledButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuizTile extends StatelessWidget {
+  final QuizModel quiz;
+  final Color sectionColor;
+  final VoidCallback onDelete;
+
+  const _QuizTile({
+    required this.quiz,
+    required this.sectionColor,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: ListTile(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: sectionColor.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(Icons.quiz_rounded, color: sectionColor, size: 20),
+        ),
+        title: Text(quiz.title,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis),
+        subtitle: Row(
+          children: [
+            _Chip('${quiz.totalQuestions} Qs', sectionColor),
+            const SizedBox(width: 6),
+            _Chip('${quiz.duration} min', Colors.blueGrey),
+          ],
+        ),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_rounded, size: 18, color: Colors.red),
+          onPressed: onDelete,
+        ),
       ),
     );
   }

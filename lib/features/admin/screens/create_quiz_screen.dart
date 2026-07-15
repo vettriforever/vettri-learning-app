@@ -34,7 +34,12 @@ class _EditableQuestion {
 }
 
 class CreateQuizScreen extends ConsumerStatefulWidget {
-  const CreateQuizScreen({super.key});
+  /// Optional category ('rrb' | 'ssc' | 'general_science') to pre-select when
+  /// the screen is opened from a specific category context (e.g. the Materials
+  /// → Mock Tests section). Falls back to 'rrb' when null/unknown.
+  final String? initialCategory;
+
+  const CreateQuizScreen({super.key, this.initialCategory});
 
   @override
   ConsumerState<CreateQuizScreen> createState() => _CreateQuizScreenState();
@@ -58,6 +63,15 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
   final List<_EditableQuestion> _questions = [];
   bool _parsing = false;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    const valid = {'rrb', 'ssc', 'general_science'};
+    if (valid.contains(widget.initialCategory)) {
+      _category = widget.initialCategory!;
+    }
+  }
 
   @override
   void dispose() {

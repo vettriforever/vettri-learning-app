@@ -70,7 +70,10 @@ class AppRouter {
             routes: [
               GoRoute(
                 path: 'create',
-                builder: (_, __) => const CreateQuizScreen(),
+                builder: (_, state) => CreateQuizScreen(
+                  initialCategory:
+                      state.extra is String ? state.extra as String : null,
+                ),
               ),
             ],
           ),
