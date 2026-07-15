@@ -102,9 +102,11 @@ const List<_Section> _sections = [
     'The App relies on trusted third-party services that process limited data '
         'on our behalf: Google Firebase (authentication, database, storage, '
         'messaging), Google Sign-In, Amazon Web Services S3 (media hosting), and '
-        'Razorpay (payments, including UPI). These providers process data under '
-        'their own privacy policies. Payments are handled securely by Razorpay; '
-        'we do not store your full card or banking details.',
+        'Google Play Billing (payments). These providers process data under '
+        'their own privacy policies. Payments are handled entirely by Google '
+        'Play; we never receive or store your card, bank or UPI details. We only '
+        'record which course you bought, the amount and the Google Play order '
+        'identifier.',
   ),
   _Section(
     '6. Data Sharing',

@@ -105,7 +105,7 @@ const List<_Section> _sections = [
     'The App relies on third-party services that process limited data on our '
         'behalf, including Google Firebase (authentication, database, storage, '
         'messaging), Google Sign-In, Amazon Web Services S3 (media hosting), and '
-        'Razorpay (payments, including UPI). Their use of data is governed by '
+        'Google Play Billing (payments). Their use of data is governed by '
         'their own privacy policies.',
   ),
   _Section(
@@ -119,11 +119,14 @@ const List<_Section> _sections = [
   _Section(
     '7. Payments & Refunds',
     'Paid courses are sold at the prices shown in the App, inclusive of '
-        'applicable taxes. Payments are processed securely by Razorpay; '
-        'we do not store your full card or banking details. As courses grant '
+        'applicable taxes. Payments are processed by Google Play Billing; we '
+        'never receive or store your card, bank or UPI details. Your purchase '
+        'is also subject to the Google Play Terms of Service. As courses grant '
         'immediate access to digital content, payments are generally '
-        'non-refundable once access is provided. If you were charged in error '
-        'or did not receive access, contact us within 7 days for review.',
+        'non-refundable once access is provided. Refunds are handled by Google '
+        'Play — request one through your Google Play order history. If you were '
+        'charged in error or did not receive access, contact us within 7 days '
+        'and we will help.',
   ),
   _Section(
     '8. Account & Data Deletion',
