@@ -1,17 +1,24 @@
 /**
- * Seeds default admin & user accounts into Firebase Auth + Firestore.
+ * Seeds DEVELOPMENT admin & user accounts into Firebase Auth + Firestore.
  *
  * Creates (idempotent — safe to re-run):
  *   admin@rrb.com / admin123   -> Firestore users/{uid}.role = 'admin'
  *   user@rrb.com  / user123    -> Firestore users/{uid}.role = 'user'
  *
+ * ⚠️ These are throwaway dev credentials. The LIVE admin on vettri-academy-v2 is
+ *    admin@vettriacademy.com — this script does NOT manage it. Seeding weak
+ *    accounts into the live project would hand anyone who guesses `admin123`
+ *    full write access to courses/quizzes and read access to every user's data,
+ *    so running against the live project requires an explicit opt-in flag.
+ *
  * Setup (one time):
  *   1. Firebase Console -> Project Settings -> Service accounts
- *      -> "Generate new private key" -> save as scripts/serviceAccountKey.json
+ *      -> "Generate new private key" -> save as scripts/serviceAccountKey.target.json
  *   2. cd scripts && npm install
  *
  * Run:
- *   cd scripts && node seed_accounts.js
+ *   cd scripts && node seed_accounts.js                        # blocked on live
+ *   cd scripts && node seed_accounts.js --allow-live-project   # explicit opt-in
  *
  * The Firestore document shape matches FirestoreService._userFromMap:
  *   { email, name, photoUrl, role, purchasedCourses }
@@ -20,10 +27,15 @@
 const path = require('path');
 const admin = require('firebase-admin');
 
-// Service account: prefer GOOGLE_APPLICATION_CREDENTIALS, else local file.
+// The project the app actually ships against (see android/app/google-services.json).
+const LIVE_PROJECT_ID = 'vettri-academy-v2';
+
+// Service account: prefer GOOGLE_APPLICATION_CREDENTIALS, else the live-project key.
+// (serviceAccountKey.json is the retired rrb-preparation-app key — its credentials
+// no longer resolve, so it is deliberately not the default.)
 const keyPath =
   process.env.GOOGLE_APPLICATION_CREDENTIALS ||
-  path.join(__dirname, 'serviceAccountKey.json');
+  path.join(__dirname, 'serviceAccountKey.target.json');
 
 let serviceAccount;
 try {
@@ -32,7 +44,21 @@ try {
   console.error(
     `\n✗ Could not load service account key at:\n  ${keyPath}\n\n` +
       'Download it from Firebase Console -> Project Settings -> Service accounts\n' +
-      '-> "Generate new private key", and save it as scripts/serviceAccountKey.json\n'
+      '-> "Generate new private key", and save it as scripts/serviceAccountKey.target.json\n'
+  );
+  process.exit(1);
+}
+
+if (
+  serviceAccount.project_id === LIVE_PROJECT_ID &&
+  !process.argv.includes('--allow-live-project')
+) {
+  console.error(
+    `\n✗ Refusing to seed dev accounts into the live project "${LIVE_PROJECT_ID}".\n\n` +
+      '  This would create admin@rrb.com / admin123 with full admin rights in\n' +
+      '  production. The live admin is admin@vettriacademy.com and is not managed\n' +
+      '  by this script.\n\n' +
+      '  If you really mean it, re-run with --allow-live-project\n'
   );
   process.exit(1);
 }

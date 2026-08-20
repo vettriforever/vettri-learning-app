@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "713386596736-3714j3u1a1bi08jcubnub7024mfa7mad.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vettriforever.rrbapp",
+            "certificate_hash": "08698fdf2c6bef9386ffffecebc7c4cc28d7f9e8"
+          }
+        },
+        {
+          "client_id": "713386596736-6io59slh0p7i3be3tt1q1nqibsa0ubfj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vettriforever.rrbapp",
+            "certificate_hash": "a4de4835fd197ed5eda9e0f8841b2befdc6caea4"
+          }
+        },
+        {
           "client_id": "713386596736-e5jsumcl3ecgi36vpck2ic0m102tmv4p.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -24,14 +40,6 @@
         {
           "client_id": "713386596736-5r01p796j0p7i4176bv6ntd0qe98s6ak.apps.googleusercontent.com",
           "client_type": 3
-        },
-        {
-          "client_id": "713386596736-6io59slh0p7i3be3tt1q1nqibsa0ubfj.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.vettriforever.rrbapp",
-            "certificate_hash": "a4de4835fd197ed5eda9e0f8841b2befdc6caea4"
-          }
         }
       ],
       "api_key": [

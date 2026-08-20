@@ -6,8 +6,8 @@ You can only start once your Play Console account is **identity-verified**.
 | Item | Value |
 |------|-------|
 | App name | **Vettri Learning** |
-| Package / Application ID | `com.rrb.rrb_course_app` |
-| Firebase project | `rrb-preparation-app` |
+| Package / Application ID | `com.vettriforever.rrbapp` |
+| Firebase project | `vettri-academy-v2` |
 | Owner Google account | `vettriforever@gmail.com` |
 | Upload keystore | `android/app/upload-keystore.jks` (already created) |
 | Upload key SHA-1 | `A4:DE:48:35:FD:19:7E:D5:ED:A9:E0:F8:84:1B:2B:EF:DC:6C:AE:A4` |
@@ -28,14 +28,19 @@ Until approved, you can set things up but **cannot publish / test purchases**.
 ---
 
 ## Step 2 — Register SHA-1 in Firebase (makes Google Sign-In work)
-1. https://console.firebase.google.com → project **rrb-preparation-app**.
-2. ⚙ Project settings → **Your apps** → Android app `com.rrb.rrb_course_app`.
-3. **Add fingerprint** → paste the **Upload key SHA-1** above → Save.
-4. Download the new **`google-services.json`** → replace `android/app/google-services.json`.
-5. *(Later, after first upload)* Play Console → **Setup → App signing** → copy the
-   **App signing key SHA-1** → add that to Firebase too → download `google-services.json` again.
+✅ **Already done** — all three fingerprints are registered on `vettri-academy-v2` and
+`android/app/google-services.json` is current. See *DEPLOYMENT.md § 3* for the full table.
 
-> Skip this and Google Sign-In fails on Play-installed builds.
+Only revisit this if a signing key changes:
+
+1. https://console.firebase.google.com → project **vettri-academy-v2**.
+2. ⚙ Project settings → **Your apps** → Android app `com.vettriforever.rrbapp`.
+3. **Add fingerprint** → paste the SHA-1 → Save.
+4. Download the new **`google-services.json`** → replace `android/app/google-services.json`.
+
+> The **Play App Signing** key (`08:69:8F:DF:…`) is the one that matters for testers — Google
+> re-signs your upload, so the upload key alone is not enough. Miss it and Google Sign-In fails
+> on every Play-installed build while email/password keeps working.
 
 ---
 
@@ -128,11 +133,11 @@ First production review can take a few hours to a few days.
 ## Quick checklist
 - [ ] Account identity verified
 - [ ] App created in Play Console
-- [ ] Upload SHA-1 added to Firebase, `google-services.json` refreshed
+- [x] Upload SHA-1 added to Firebase, `google-services.json` refreshed
 - [ ] `flutter build appbundle --release` succeeds
 - [ ] `.aab` uploaded to Internal testing
 - [ ] 6 consumable products created **and Active**
 - [ ] License testers added
 - [ ] All existing paid courses re-priced to a valid tier in admin
 - [ ] Test purchase works on a Play-installed build
-- [ ] App signing SHA-1 also added to Firebase
+- [x] App signing SHA-1 also added to Firebase

@@ -5,14 +5,14 @@ App-specific values for this project:
 | Item | Value |
 |------|-------|
 | App name (display) | **Vettri Learning** |
-| Application ID | `com.rrb.rrb_course_app` |
-| Firebase project | `rrb-preparation-app` |
-| Current version | `1.0.0+1` (versionName `1.0.0`, versionCode `1`) |
+| Application ID | `com.vettriforever.rrbapp` |
+| Firebase project | `vettri-academy-v2` |
+| Current version | `1.0.1+2` (versionName `1.0.1`, versionCode `2`) |
 | Build output | Android App Bundle (`.aab`) |
 
-> ⚠️ **Blocker today:** `android/app/build.gradle.kts` signs the **release** build with the
-> **debug** key. Google Play rejects debug-signed uploads. Step 2 below fixes this. It is a
-> one-time setup.
+> ✅ Release signing is configured: `android/app/build.gradle.kts` uses the upload keystore
+> whenever `android/key.properties` is present, and falls back to debug signing only for local
+> builds. Step 2 covers the one-time keystore setup if you ever need to redo it.
 
 ---
 
@@ -95,7 +95,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.rrb.rrb_course_app"
+    namespace = "com.vettriforever.rrbapp"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "27.0.12077973"
 
@@ -108,7 +108,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.rrb.rrb_course_app"
+        applicationId = "com.vettriforever.rrbapp"
         minSdk = 23
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -151,8 +151,18 @@ key.properties
 ## 3. Google Sign-In + Firebase: register your signing SHA-1 (DO NOT SKIP)
 
 This app uses **Google Sign-In**, which only works if the app's signing certificate fingerprint
-(SHA-1) is registered in Firebase. With **Play App Signing** (recommended, default), Google
-re-signs your app, so there are TWO fingerprints to add:
+(SHA-1) is registered in Firebase. With **Play App Signing** (default), Google re-signs your app,
+so the certificate testers actually run is **not** your upload key — both must be registered.
+
+**Currently registered on `vettri-academy-v2` (all three — nothing to do unless a key changes):**
+
+| SHA-1 | Key |
+|-------|-----|
+| `08:69:8F:DF:2C:6B:EF:93:86:FF:FF:EC:EB:C7:C4:CC:28:D7:F9:E8` | Play App Signing |
+| `A4:DE:48:35:FD:19:7E:D5:ED:A9:E0:F8:84:1B:2B:EF:DC:6C:AE:A4` | Upload key |
+| `6D:87:F7:1E:2F:83:20:F6:FF:22:44:D3:A9:44:B6:D0:A8:B7:E8:D9` | Local debug key |
+
+Where each comes from:
 
 1. **Upload key SHA-1** — from your keystore:
    ```powershell
@@ -160,15 +170,23 @@ re-signs your app, so there are TWO fingerprints to add:
    ```
    Copy the `SHA1:` line.
 
-2. **App signing key SHA-1** — available in Play Console **after** you upload your first build:
-   *Play Console → your app → Test and release → Setup → App signing → App signing key certificate.*
+2. **App signing key SHA-1** — Play Console, available **after** your first upload. The old
+   *Setup → App signing* menu item no longer exists; go straight to the key management page:
+   `https://play.google.com/console/u/4/developers/7191942933912360034/app/4975732605320010276/keymanagement`
+   Take the SHA-1 under **App signing key certificate** — *not* Upload key certificate.
 
-For **each** SHA-1:
-- Go to Firebase Console → project `rrb-preparation-app` → Project settings → Your apps →
-  Android app `com.rrb.rrb_course_app` → **Add fingerprint** → paste SHA-1 → Save.
-- Then **download the updated `google-services.json`** and replace `android/app/google-services.json`.
+3. **Debug key SHA-1** — only needed so Google Sign-In works in local `flutter run` builds:
+   ```powershell
+   keytool -list -v -keystore $env:USERPROFILE\.android\debug.keystore -alias androiddebugkey -storepass android
+   ```
 
-> If you skip this, the app installs fine but **Google Sign-In will fail** on Play-distributed builds.
+To add one: Firebase Console → project `vettri-academy-v2` → Project settings → Your apps →
+Android app `com.vettriforever.rrbapp` → **Add fingerprint** → paste → Save. Then **download the
+updated `google-services.json`** and replace `android/app/google-services.json`.
+
+> If a fingerprint is missing, the app installs fine but **Google Sign-In fails silently**
+> (`ApiException: 10`) on builds signed with that key. The check is server-side, so adding a
+> fingerprint fixes already-installed builds within minutes — **no new release required.**
 
 ---
 
@@ -200,8 +218,9 @@ Then complete the left-side **"Set up your app"** checklist:
 - **Content rating** — fill the questionnaire (education app → low rating).
 - **Target audience** — choose age groups.
 - **Data safety** — declare what data you collect. This app uses Firebase Auth, Firestore,
-  Google Sign-In, and payments (Razorpay), so declare: email, name, user IDs, and payment info
-  (payment is processed by Razorpay, not stored by you).
+  Google Sign-In, and **Google Play Billing**, so declare: email, name, and user IDs. Payments
+  are handled entirely by Google Play Billing — the app never sees or stores payment details,
+  so no payment info is collected by you.
 - **Privacy Policy** — paste the public URL of your policy (the in-app Privacy Policy text must
   also be hosted on a reachable web page).
 
