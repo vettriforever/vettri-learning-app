@@ -140,7 +140,11 @@ class AppRouter {
                     path: 'courses/:type',
                     builder: (context, state) {
                       final type = state.pathParameters['type'] ?? 'free';
-                      return CourseListScreen(filterType: type);
+                      final extra = state.extra as Map<String, dynamic>? ?? {};
+                      return CourseListScreen(
+                        filterType: type,
+                        category: extra['category'] as String? ?? '',
+                      );
                     },
                   ),
                   GoRoute(

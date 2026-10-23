@@ -5,8 +5,12 @@ import 'package:rrb_course_app/core/di/providers.dart';
 import 'package:rrb_course_app/core/models/course_model.dart';
 
 class CourseListScreen extends ConsumerWidget {
-  const CourseListScreen({super.key, required this.filterType});
+  const CourseListScreen({super.key, required this.filterType, this.category = ''});
   final String filterType;
+
+  /// '', 'rrb', 'ssc' or 'general_science'. When set, only courses in that
+  /// category (or tagged 'all') are shown.
+  final String category;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,6 +60,11 @@ class CourseListScreen extends ConsumerWidget {
               }
               var list = snapshot.data ?? [];
               list = _filter(list, filterType);
+              if (category.isNotEmpty) {
+                list = list
+                    .where((c) => c.category == category || c.category == 'all')
+                    .toList();
+              }
               if (list.isEmpty) {
                 return SliverFillRemaining(
                   child: Center(
