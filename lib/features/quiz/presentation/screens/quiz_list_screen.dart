@@ -46,6 +46,9 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final quizService = ref.watch(quizServiceProvider);
+    final user = ref.watch(currentUserProvider).valueOrNull;
+    final purchasedIds = user?.purchasedCourses ?? const <String>[];
+    final isAdmin = user?.isAdmin ?? false;
 
     return Scaffold(
       body: Container(
@@ -175,7 +178,13 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                                       const SizedBox(height: 12),
                                   itemBuilder: (context, i) {
                                     final q = quizzes[i];
+                                    final locked = q.isPaid &&
+                                        !isAdmin &&
+                                        !purchasedIds.contains(q.id);
                                     return _QuizCard(
+                                      isPaid: q.isPaid,
+                                      price: q.price,
+                                      locked: locked,
                                       title: q.title,
                                       questions: q.totalQuestions,
                                       duration: q.duration,
@@ -185,8 +194,9 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                                       description: q.description.isEmpty
                                           ? '${q.totalMarks} marks'
                                           : q.description,
-                                      onTap: () =>
-                                          context.push('/quiz/${q.id}'),
+                                      onTap: () => context.push(locked
+                                          ? '/pay-quiz/${q.id}'
+                                          : '/quiz/${q.id}'),
                                     );
                                   },
                                 ),
@@ -227,6 +237,9 @@ class _QuizCard extends StatelessWidget {
   final int duration;
   final String description;
   final String tag;
+  final bool isPaid;
+  final double price;
+  final bool locked; // paid and not yet bought
   final VoidCallback onTap;
 
   const _QuizCard({
@@ -235,6 +248,9 @@ class _QuizCard extends StatelessWidget {
     required this.duration,
     required this.description,
     required this.tag,
+    required this.isPaid,
+    required this.price,
+    required this.locked,
     required this.onTap,
   });
 
@@ -316,13 +332,37 @@ class _QuizCard extends StatelessWidget {
                           _InfoChip(
                               icon: Icons.timer_outlined,
                               label: '$duration min'),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (isPaid ? Colors.green : Colors.grey)
+                                  .withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              !isPaid
+                                  ? 'FREE'
+                                  : locked
+                                      ? '₹${price.toStringAsFixed(0)}'
+                                      : 'UNLOCKED',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                  color: isPaid
+                                      ? Colors.green.shade700
+                                      : Colors.grey.shade700,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right,
-                    color: theme.colorScheme.onSurfaceVariant),
+                Icon(locked ? Icons.lock : Icons.chevron_right,
+                    color: locked
+                        ? Colors.orange
+                        : theme.colorScheme.onSurfaceVariant),
               ],
             ),
           ),

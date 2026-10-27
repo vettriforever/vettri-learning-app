@@ -45,6 +45,20 @@ class _QuizTakingScreenState extends ConsumerState<QuizTakingScreen> {
         });
         return;
       }
+      if (quiz.isPaid) {
+        final user = await ref.read(currentUserProvider.future);
+        if (!mounted) return;
+        final unlocked = (user?.isAdmin ?? false) ||
+            (user?.purchasedCourses.contains(quiz.id) ?? false);
+        if (!unlocked) {
+          setState(() {
+            _loading = false;
+            _error = 'This is a paid mock test. Unlock it from the test list '
+                'to take it.';
+          });
+          return;
+        }
+      }
       setState(() {
         _quiz = quiz;
         _loading = false;

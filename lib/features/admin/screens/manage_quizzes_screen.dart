@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rrb_course_app/core/di/providers.dart';
 import 'package:rrb_course_app/core/models/quiz_model.dart';
+import 'package:rrb_course_app/features/admin/widgets/quiz_pricing_dialog.dart';
 
 class ManageQuizzesScreen extends ConsumerWidget {
   const ManageQuizzesScreen({super.key});
@@ -66,7 +67,9 @@ class ManageQuizzesScreen extends ConsumerWidget {
                   title: Text(q.title,
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(
-                      '${q.totalQuestions} Q · ${q.duration} min · ${q.totalMarks} marks'),
+                      '${q.totalQuestions} Q · ${q.duration} min · ${q.totalMarks} marks'
+                      ' · ${quizPriceLabel(q)}'),
+                  onTap: () => showQuizPricingDialog(context, ref, q),
                   trailing: IconButton(
                     icon: Icon(Icons.delete_outline,
                         color: theme.colorScheme.error),

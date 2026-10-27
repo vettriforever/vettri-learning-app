@@ -9,6 +9,8 @@ import 'package:rrb_course_app/core/models/course_model.dart';
 import 'package:rrb_course_app/core/models/quiz_model.dart';
 import 'package:rrb_course_app/core/services/firestore_service.dart';
 import 'package:rrb_course_app/core/services/storage_service.dart';
+import 'package:rrb_course_app/features/admin/widgets/play_price_picker.dart';
+import 'package:rrb_course_app/features/admin/widgets/quiz_pricing_dialog.dart';
 
 // ── Category definitions ──────────────────────────────────────────────────────
 class _Category {
@@ -432,7 +434,7 @@ class _QuizSectionCard extends ConsumerWidget {
                   child: Center(
                     child: Text(
                       'No mock tests yet. Tap Add to create one — you can import '
-                      'questions from a PDF.',
+                      'questions from a PDF, Word file or photos.',
                       style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant),
                       textAlign: TextAlign.center,
@@ -449,6 +451,8 @@ class _QuizSectionCard extends ConsumerWidget {
                   itemBuilder: (context, index) => _QuizTile(
                     quiz: quizzes[index],
                     sectionColor: section.color,
+                    onEditPricing: () =>
+                        showQuizPricingDialog(context, ref, quizzes[index]),
                     onDelete: () =>
                         _confirmDeleteQuiz(context, ref, quizzes[index]),
                   ),
@@ -489,11 +493,13 @@ class _QuizSectionCard extends ConsumerWidget {
 class _QuizTile extends StatelessWidget {
   final QuizModel quiz;
   final Color sectionColor;
+  final VoidCallback onEditPricing;
   final VoidCallback onDelete;
 
   const _QuizTile({
     required this.quiz,
     required this.sectionColor,
+    required this.onEditPricing,
     required this.onDelete,
   });
 
@@ -526,8 +532,12 @@ class _QuizTile extends StatelessWidget {
             _Chip('${quiz.totalQuestions} Qs', sectionColor),
             const SizedBox(width: 6),
             _Chip('${quiz.duration} min', Colors.blueGrey),
+            const SizedBox(width: 6),
+            _Chip(quizPriceLabel(quiz),
+                quiz.isPaid ? Colors.green.shade700 : Colors.grey.shade600),
           ],
         ),
+        onTap: onEditPricing,
         trailing: IconButton(
           icon: const Icon(Icons.delete_rounded, size: 18, color: Colors.red),
           onPressed: onDelete,
@@ -656,7 +666,7 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
   late TextEditingController _titleC;
   late TextEditingController _descC;
   late TextEditingController _urlC;
-  late TextEditingController _priceC;
+  int? _priceTier; // selected Play price (₹); null = none chosen
   late String _type;
   late bool _isPaid;
   bool _isLoading = false;
@@ -673,8 +683,7 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
     _titleC = TextEditingController(text: e?.title ?? '');
     _descC  = TextEditingController(text: e?.description ?? '');
     _urlC   = TextEditingController(text: e?.contentUrl ?? '');
-    _priceC = TextEditingController(
-        text: e != null && e.price > 0 ? e.price.toStringAsFixed(0) : '');
+    _priceTier = e != null && e.price > 0 ? e.price.round() : null;
     _type   = e?.type ?? widget.section.defaultType;
     _isPaid = e?.isPaid ?? widget.section.defaultIsPaid;
   }
@@ -682,7 +691,7 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
   @override
   void dispose() {
     _idC.dispose(); _titleC.dispose(); _descC.dispose();
-    _urlC.dispose(); _priceC.dispose();
+    _urlC.dispose();
     super.dispose();
   }
 
@@ -758,6 +767,12 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
       );
       return;
     }
+    if (_isPaid && _type != 'test' && _priceTier == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a price for a paid item'), backgroundColor: Colors.red),
+      );
+      return;
+    }
     setState(() => _isLoading = true);
     final model = CourseModel(
       id: id,
@@ -765,7 +780,7 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
       description: _descC.text.trim(),
       type: _type,
       isPaid: _isPaid,
-      price: double.tryParse(_priceC.text) ?? 0,
+      price: _isPaid ? (_priceTier ?? 0).toDouble() : 0,
       contentUrl: _urlC.text.trim().isEmpty ? null : _urlC.text.trim(),
       category: widget.category.key,
     );
@@ -890,7 +905,10 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
               ),
               if (_isPaid) ...[
                 const SizedBox(height: 14),
-                _Field(controller: _priceC, label: 'Price (₹)', hint: 'e.g. 199', icon: Icons.currency_rupee_rounded, keyboardType: TextInputType.number),
+                PlayPricePicker(
+                  value: _priceTier,
+                  onChanged: (v) => setState(() => _priceTier = v),
+                ),
               ],
               const SizedBox(height: 14),
             ],
@@ -957,7 +975,6 @@ class _Field extends StatelessWidget {
   final String hint;
   final IconData icon;
   final int maxLines;
-  final TextInputType keyboardType;
 
   const _Field({
     required this.controller,
@@ -965,7 +982,6 @@ class _Field extends StatelessWidget {
     required this.hint,
     required this.icon,
     this.maxLines = 1,
-    this.keyboardType = TextInputType.text,
   });
 
   @override
@@ -978,7 +994,6 @@ class _Field extends StatelessWidget {
         TextField(
           controller: controller,
           maxLines: maxLines,
-          keyboardType: keyboardType,
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: Icon(icon, size: 18),

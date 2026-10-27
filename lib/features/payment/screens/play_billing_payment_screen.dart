@@ -7,7 +7,8 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:rrb_course_app/core/constants/billing_tiers.dart';
 import 'package:rrb_course_app/core/di/providers.dart';
 
-/// Buys a course through **Google Play Billing** (Play Store compliant path).
+/// Buys a course or a paid mock test through **Google Play Billing** (Play
+/// Store compliant path).
 ///
 /// Each course price maps to a fixed [PriceTier], which maps to a Play product
 /// id (e.g. `course_tier_199`). Those products MUST be created in the Play
@@ -19,8 +20,13 @@ import 'package:rrb_course_app/core/di/providers.dart';
 /// purchase token server-side (Play Developer API via a Cloud Function) before
 /// granting — see Phase 3 of the billing plan.
 class PlayBillingPaymentScreen extends ConsumerStatefulWidget {
-  const PlayBillingPaymentScreen({super.key, required this.courseId});
-  final String courseId;
+  const PlayBillingPaymentScreen(
+      {super.key, required this.itemId, this.isQuiz = false});
+
+  /// Course id, or quiz id when [isQuiz]. Either way the entitlement is stored
+  /// in the user's `purchasedCourses` list.
+  final String itemId;
+  final bool isQuiz;
 
   @override
   ConsumerState<PlayBillingPaymentScreen> createState() =>
@@ -59,18 +65,38 @@ class _PlayBillingPaymentScreenState
 
   Future<void> _load() async {
     try {
-      final course =
-          await ref.read(firestoreServiceProvider).getCourse(widget.courseId);
-      if (course == null) {
-        _fail('Course not found.');
-        return;
+      final String title;
+      final double price;
+      if (widget.isQuiz) {
+        final quiz =
+            await ref.read(quizServiceProvider).getQuiz(widget.itemId);
+        if (quiz == null) {
+          _fail('Mock test not found.');
+          return;
+        }
+        if (!quiz.isPaid) {
+          _fail('This mock test is free — no purchase needed.');
+          return;
+        }
+        title = quiz.title;
+        price = quiz.price;
+      } else {
+        final course =
+            await ref.read(firestoreServiceProvider).getCourse(widget.itemId);
+        if (course == null) {
+          _fail('Course not found.');
+          return;
+        }
+        title = course.title;
+        price = course.price;
       }
-      _courseTitle = course.title;
-      _amount = course.price;
-      _tier = tierForAmount(course.price);
+      _courseTitle = title;
+      _amount = price;
+      _tier = tierForAmount(price);
       if (_tier == null) {
-        _fail('This course\'s price (₹${course.price.toStringAsFixed(0)}) is '
-            'not a valid price tier. Edit it in admin and pick a tier.');
+        _fail('This ${widget.isQuiz ? 'mock test' : 'course'}\'s price '
+            '(₹${price.toStringAsFixed(0)}) is not a valid price tier. Edit it '
+            'in admin and pick a tier.');
         return;
       }
 
@@ -137,10 +163,10 @@ class _PlayBillingPaymentScreenState
       final firestore = ref.read(firestoreServiceProvider);
       final user = ref.read(authRepositoryProvider).currentUser;
       if (user != null) {
-        await firestore.addCourseToPurchased(user.id, widget.courseId);
+        await firestore.addCourseToPurchased(user.id, widget.itemId);
         await firestore.recordPurchase(
           userId: user.id,
-          courseId: widget.courseId,
+          courseId: widget.itemId,
           amount: _amount,
           userEmail: user.email,
           courseTitle: _courseTitle,
@@ -151,8 +177,14 @@ class _PlayBillingPaymentScreenState
       if (p.pendingCompletePurchase) await _iap.completePurchase(p);
 
       if (mounted) {
-        _snack('Payment successful! Course activated.', Colors.green);
-        context.go('/');
+        if (widget.isQuiz) {
+          // Back to the test list, where this test is now unlocked.
+          _snack('Payment successful! Mock test unlocked.', Colors.green);
+          context.canPop() ? context.pop() : context.go('/');
+        } else {
+          _snack('Payment successful! Course activated.', Colors.green);
+          context.go('/');
+        }
       }
     } catch (e) {
       if (p.pendingCompletePurchase) await _iap.completePurchase(p);
@@ -218,10 +250,16 @@ class _PlayBillingPaymentScreenState
                     ),
                     child: Column(
                       children: [
-                        Icon(Icons.school_rounded,
-                            size: 48, color: theme.colorScheme.primary),
+                        Icon(
+                            widget.isQuiz
+                                ? Icons.quiz_rounded
+                                : Icons.school_rounded,
+                            size: 48,
+                            color: theme.colorScheme.primary),
                         const SizedBox(height: 12),
-                        Text(_courseTitle ?? 'Course',
+                        Text(
+                            _courseTitle ??
+                                (widget.isQuiz ? 'Mock test' : 'Course'),
                             style: theme.textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.bold),
                             textAlign: TextAlign.center),

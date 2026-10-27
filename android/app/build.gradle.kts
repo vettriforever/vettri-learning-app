@@ -62,6 +62,12 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Flutter enables R8 for release builds; these extra rules sit on
+            // top of its defaults.
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

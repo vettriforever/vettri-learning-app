@@ -1,10 +1,12 @@
-/// Fixed price tiers for paid courses / quizzes.
+/// Price tiers for paid courses / quizzes.
 ///
 /// Google Play Billing can only charge **pre-created products with a fixed
 /// price** (set in the Play Console), not an arbitrary amount from Firestore.
-/// We therefore constrain every paid item to one of these tiers. Each tier maps
-/// to a Google Play product id that MUST be created in the Play Console with the
-/// SAME price (an in-app product, e.g. `course_tier_199` priced at ₹199).
+/// Every paid item therefore uses a consumable in-app product named
+/// `course_tier_<amount>` (e.g. `course_tier_99` priced at ₹99). The admin
+/// price picker asks Google Play which of those products exist and lists
+/// them, so adding a price only needs a new product in the Console — see
+/// [kCandidateTierAmounts] for the amounts it looks for.
 class PriceTier {
   final int amount; // whole rupees (₹)
   final String productId; // Google Play product id (create in Play Console)
@@ -13,24 +15,25 @@ class PriceTier {
   String get label => '₹$amount';
 }
 
-/// The allowed prices. Keep this list identical to the products you create in
-/// Play Console. To add a new price, add a tier here AND create the matching
-/// product in the Console.
-const List<PriceTier> kPriceTiers = [
-  PriceTier(499, 'course_tier_499'),
-  PriceTier(799, 'course_tier_799'),
-  PriceTier(999, 'course_tier_999'),
-  PriceTier(1499, 'course_tier_1499'),
-  PriceTier(1999, 'course_tier_1999'),
-  PriceTier(2499, 'course_tier_2499'),
+const kTierProductPrefix = 'course_tier_';
+
+String tierProductId(int amount) => '$kTierProductPrefix$amount';
+
+/// Amounts the price picker checks Play Console for. Google Play cannot list
+/// an app's products, only look up known ids, so we probe the usual price
+/// points: up to ₹1000 every amount ending in 0, 5 or 9; above that every
+/// amount ending in 00 or 99, up to ₹10,000.
+final List<int> kCandidateTierAmounts = [
+  for (var n = 5; n <= 1000; n++)
+    if (n % 5 == 0 || n % 10 == 9) n,
+  for (var n = 1001; n <= 10000; n++)
+    if (n % 100 == 0 || n % 100 == 99) n,
 ];
 
-/// The tier matching a stored price, or null if it doesn't line up with a tier
-/// (e.g. an old course saved before tiers existed).
+/// The tier for a stored price, or null if it isn't a whole, positive amount
+/// (e.g. an old item saved before tiers existed).
 PriceTier? tierForAmount(num price) {
   final p = price.round();
-  for (final t in kPriceTiers) {
-    if (t.amount == p) return t;
-  }
-  return null;
+  if (p <= 0 || p != price) return null;
+  return PriceTier(p, tierProductId(p));
 }

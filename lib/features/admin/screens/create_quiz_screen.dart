@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,16 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rrb_course_app/core/di/providers.dart';
 import 'package:rrb_course_app/core/models/quiz_model.dart';
-import 'package:rrb_course_app/core/utils/quiz_pdf_parser.dart';
+import 'package:rrb_course_app/core/utils/question_paper_import.dart';
+import 'package:rrb_course_app/features/admin/widgets/play_price_picker.dart';
 
 /// Editable question backed by text controllers (so the admin can fix anything
-/// the PDF parser got wrong).
+/// the importer got wrong).
 class _EditableQuestion {
   final TextEditingController question;
   final List<TextEditingController> options; // 4
-  int correct; // 0..3
+  int correct; // 0..3, or -1 when not chosen yet
 
-  _EditableQuestion({String text = '', List<String>? opts, this.correct = 0})
+  /// Why the imported answer needs checking; cleared once the admin picks one.
+  String? reviewReason;
+
+  _EditableQuestion(
+      {String text = '', List<String>? opts, this.correct = 0, this.reviewReason})
       : question = TextEditingController(text: text),
         options = List.generate(
             4, (i) => TextEditingController(text: (opts ?? const [])
@@ -60,9 +63,14 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
     'Sectional Test',
   ];
 
+  bool _isPaid = false;
+  int? _priceTier; // selected tier amount (₹)
+
   final List<_EditableQuestion> _questions = [];
   bool _parsing = false;
   bool _saving = false;
+
+  int get _needsReview => _questions.where((q) => q.correct < 0).length;
 
   @override
   void initState() {
@@ -85,37 +93,45 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
     super.dispose();
   }
 
-  Future<void> _importFromPdf() async {
+  /// Imports a question paper (PDF, Word .docx, or one or more photos/scans
+  /// in page order). Yellow-highlighted options are preselected as correct.
+  Future<void> _importQuestionPaper() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf'],
+      allowedExtensions: kQuestionPaperExtensions,
+      allowMultiple: true,
     );
-    if (result == null || result.files.single.path == null) return;
+    final paths = result?.files.map((f) => f.path).whereType<String>().toList();
+    if (paths == null || paths.isEmpty) return;
     setState(() => _parsing = true);
     try {
-      final text = await extractPdfText(File(result.files.single.path!));
-      final parsed = parseQuizText(text);
+      final parsed = await importQuestionPaper(paths);
       if (parsed.isEmpty) {
-        _snack('No questions detected in the PDF. Make sure questions are '
-            'numbered (1. …) with options A) B) C) D). You can also add them '
-            'manually below.');
+        _snack('No questions detected. Make sure questions are numbered '
+            '(1. …) with options A) B) C) D). You can also add them manually '
+            'below.');
       } else {
         setState(() {
           for (final p in parsed) {
             _questions.add(_EditableQuestion(
               text: p.question,
               opts: p.options,
-              correct: (p.correct.codeUnitAt(0) - 65).clamp(0, 3),
+              correct: p.correct.isEmpty ? -1 : p.correct.codeUnitAt(0) - 65,
+              reviewReason: p.reviewReason,
             ));
           }
         });
-        _snack('Imported ${parsed.length} question(s). Review and fix below.');
+        final flagged = parsed.where((p) => p.needsReview).length;
+        _snack(flagged == 0
+            ? 'Imported ${parsed.length} question(s) with answers detected. '
+                'Review below.'
+            : 'Imported ${parsed.length} question(s). $flagged need you to '
+                'pick the correct answer (marked in orange).');
       }
-    } on EmptyPdfTextException {
-      _snack('This PDF has no selectable text (likely a scanned image). '
-          'Use a text-based PDF, or add questions manually below.');
+    } on QuestionImportException catch (e) {
+      _snack(e.message);
     } catch (e) {
-      _snack('Could not read PDF: $e');
+      _snack('Could not read the question paper: $e');
     } finally {
       if (mounted) setState(() => _parsing = false);
     }
@@ -135,12 +151,22 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
     if (!_formKey.currentState!.validate()) return;
     final marks = int.tryParse(_marksC.text.trim()) ?? 1;
 
+    if (_isPaid && _priceTier == null) {
+      _snack('Choose a price tier for a paid mock test.');
+      return;
+    }
+
     const letters = ['A', 'B', 'C', 'D'];
     final models = <QuestionModel>[];
-    for (final eq in _questions) {
+    final unanswered = <int>[];
+    for (final (i, eq) in _questions.indexed) {
       final qText = eq.question.text.trim();
       final opts = eq.options.map((c) => c.text.trim()).toList();
       if (qText.isEmpty || opts.where((o) => o.isNotEmpty).length < 2) continue;
+      if (eq.correct < 0) {
+        unanswered.add(i + 1);
+        continue;
+      }
       models.add(QuestionModel(
         id: '',
         questionText: qText,
@@ -151,6 +177,11 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
         correctAnswer: letters[eq.correct],
         marks: marks,
       ));
+    }
+    if (unanswered.isNotEmpty) {
+      _snack('Pick the correct answer for '
+          '${unanswered.map((n) => 'Q$n').join(', ')} before saving.');
+      return;
     }
     if (models.isEmpty) {
       _snack('Add at least one complete question (stem + 2 options).');
@@ -166,6 +197,8 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
             category: _category,
             subCategory: _category == 'general_science' ? _subCategory : '',
             questions: models,
+            isPaid: _isPaid,
+            price: (_priceTier ?? 0).toDouble(),
           );
       if (mounted) {
         _snack('Quiz created with ${models.length} question(s) ✓');
@@ -271,6 +304,23 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+
+            // ── Free / paid ────────────────────────────────────────────
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(_isPaid ? 'Paid mock test' : 'Free mock test'),
+              subtitle: Text(_isPaid
+                  ? 'Users must buy this test before taking it.'
+                  : 'Any signed-in user can take this test.'),
+              value: _isPaid,
+              onChanged: (v) => setState(() => _isPaid = v),
+            ),
+            if (_isPaid)
+              PlayPricePicker(
+                value: _priceTier,
+                onChanged: (v) => setState(() => _priceTier = v),
+              ),
             const SizedBox(height: 20),
 
             // ── Import / add questions ─────────────────────────────────
@@ -278,14 +328,15 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _parsing ? null : _importFromPdf,
+                    onPressed: _parsing ? null : _importQuestionPaper,
                     icon: _parsing
                         ? const SizedBox(
                             height: 16,
                             width: 16,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.picture_as_pdf),
-                    label: Text(_parsing ? 'Reading…' : 'Import from PDF'),
+                        : const Icon(Icons.upload_file),
+                    label: Text(
+                        _parsing ? 'Reading…' : 'Import question paper'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -298,9 +349,19 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              '${_questions.length} question(s). Tap an option\'s circle to mark it correct.',
+              'PDF, Word (.docx) or photos. Highlight the correct option in '
+              'yellow and it is selected automatically.',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${_questions.length} question(s). Tap an option\'s circle to mark it correct.'
+              '${_needsReview > 0 ? ' $_needsReview still need an answer.' : ''}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                  color: _needsReview > 0
+                      ? Colors.orange.shade800
+                      : theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
 
@@ -309,8 +370,10 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
                 index: e.key,
                 data: e.value,
                 onRemove: () => _removeQuestion(e.key),
-                onCorrectChanged: (c) =>
-                    setState(() => e.value.correct = c),
+                onCorrectChanged: (c) => setState(() {
+                  e.value.correct = c;
+                  e.value.reviewReason = null;
+                }),
               );
             }),
 
@@ -350,8 +413,14 @@ class _QuestionEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const labels = ['A', 'B', 'C', 'D'];
+    final unanswered = data.correct < 0;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      shape: unanswered
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: Colors.orange.shade600, width: 1.5))
+          : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -369,6 +438,31 @@ class _QuestionEditor extends StatelessWidget {
                 ),
               ],
             ),
+            if (unanswered)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.warning_amber_rounded,
+                        size: 18, color: Colors.orange.shade800),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${data.reviewReason ?? 'No answer selected.'} '
+                        'Select the correct option.',
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.orange.shade900),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             TextField(
               controller: data.question,
               decoration: const InputDecoration(

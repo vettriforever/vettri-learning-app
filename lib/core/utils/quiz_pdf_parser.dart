@@ -1,18 +1,28 @@
 import 'dart:io';
 
+import 'package:rrb_course_app/core/utils/highlighted_text.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
-/// A question parsed from a PDF: stem + up to 4 options + best-guess answer.
+/// A question parsed from a question paper: stem + up to 4 options + answer.
 class ParsedQuestion {
   String question;
   final List<String> options; // length 4 ('' if missing)
-  String correct; // 'A'..'D'
+
+  /// 'A'..'D', or '' when the answer could not be detected confidently.
+  String correct;
+
+  /// Why the answer needs manual verification; null when [correct] was
+  /// detected confidently.
+  String? reviewReason;
 
   ParsedQuestion({
     required this.question,
     required this.options,
-    this.correct = 'A',
+    this.correct = '',
+    this.reviewReason,
   });
+
+  bool get needsReview => reviewReason != null;
 }
 
 /// Thrown when a PDF opens fine but contains no extractable text (e.g. it is a
@@ -24,6 +34,8 @@ class EmptyPdfTextException implements Exception {
 }
 
 /// Extracts raw text from a PDF file (pure Dart — no native dependency).
+/// Carries no highlight information; see `question_paper_import.dart` for the
+/// highlight-aware reader.
 Future<String> extractPdfText(File file) async {
   final bytes = await file.readAsBytes();
   final document = PdfDocument(inputBytes: bytes);
@@ -36,35 +48,87 @@ Future<String> extractPdfText(File file) async {
   }
 }
 
+/// Inserts a line break (not highlighted) before the index each match of
+/// [pattern] yields, keeping the highlight mask aligned with the text.
+HighlightedText _breakBefore(
+    HighlightedText src, RegExp pattern, int Function(Match m) breakAt) {
+  final out = HighlightedTextBuilder();
+  var pos = 0;
+  for (final m in pattern.allMatches(src.text)) {
+    final at = breakAt(m);
+    out.writeText(HighlightedText(
+        src.text.substring(pos, at), src.highlighted.sublist(pos, at)));
+    out.newline();
+    pos = at;
+  }
+  out.writeText(HighlightedText(
+      src.text.substring(pos), src.highlighted.sublist(pos)));
+  return out.build();
+}
+
 /// Normalises common inline layouts into one-marker-per-line so the line-based
 /// parser below can handle them. Handles e.g.
 /// "1. Stem? (A) a (B) b (C) c (D) d  Ans: B" all on a single line.
-String _segmentMarkers(String text) {
-  var t = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+HighlightedText _segmentMarkers(HighlightedText src) {
+  // CRLF / CR → LF.
+  final norm = HighlightedTextBuilder();
+  for (var i = 0; i < src.text.length; i++) {
+    final ch = src.text[i];
+    if (ch == '\r') {
+      if (i + 1 < src.text.length && src.text[i + 1] == '\n') continue;
+      norm.newline();
+    } else {
+      norm.write(ch, highlighted: src.highlighted[i]);
+    }
+  }
+  var t = norm.build();
   // Break before an option marker that appears mid-line: "… (A) …" / "… B) …"
   // / "… C. …". Requires whitespace before it so we don't split inside words.
-  t = t.replaceAllMapped(
-    RegExp(r'\S[ \t]+(\(?[A-Da-d][\.\)])\s'),
-    (m) => '${m.group(0)![0]}\n${m.group(1)} ',
-  );
+  t = _breakBefore(t, RegExp(r'\S[ \t]+(\(?[A-Da-d][\.\)])\s'),
+      (m) => m.end - 1 - m.group(1)!.length);
   // Break before an answer marker that appears mid-line: "… Ans: B".
-  t = t.replaceAllMapped(
-    RegExp(r'\S[ \t]+((?:ans|answer|correct)\b)', caseSensitive: false),
-    (m) => '${m.group(0)![0]}\n${m.group(1)}',
-  );
+  t = _breakBefore(
+      t,
+      RegExp(r'\S[ \t]+((?:ans|answer|correct)\b)', caseSensitive: false),
+      (m) => m.end - m.group(1)!.length);
   return t;
 }
 
+/// A question while it is being parsed, with the character ranges of each
+/// option's text so highlight coverage can be measured afterwards.
+class _Draft {
+  final ParsedQuestion q;
+  final List<List<(int, int)>> optionRanges = List.generate(4, (_) => []);
+  String? answerKey; // from an "Ans: B" line
+  _Draft(this.q);
+}
+
+/// Options at least this highlighted are treated as marked; between the weak
+/// and strong thresholds the mark is too faint to trust.
+const _strongOption = 0.6;
+const _weakOption = 0.2;
+
 /// Heuristically parses MCQ text into questions. Designed for the common
 /// "1. stem / A) opt / B) opt …" layout, with optional "Ans: B" lines.
-/// Imperfect by nature — the admin reviews/edits the result before saving.
-List<ParsedQuestion> parseQuizText(String raw) {
-  final text = _segmentMarkers(raw);
-  final lines = text
-      .split('\n')
-      .map((l) => l.trim())
-      .where((l) => l.isNotEmpty)
-      .toList();
+///
+/// The correct answer comes from the highlighted option when [highlighted]
+/// is given (one flag per character of [raw]), else from an answer-key line.
+/// When neither is conclusive the question is returned with
+/// [ParsedQuestion.reviewReason] set and no answer, so the admin must pick it.
+List<ParsedQuestion> parseQuizText(String raw, {List<bool>? highlighted}) {
+  final src =
+      HighlightedText(raw, highlighted ?? List.filled(raw.length, false));
+  final seg = _segmentMarkers(src);
+
+  // Split into trimmed lines, remembering where each starts in `seg`.
+  final lines = <(String, int)>[];
+  var lineStart = 0;
+  for (final rawLine in seg.text.split('\n')) {
+    final lead = rawLine.length - rawLine.trimLeft().length;
+    final trimmed = rawLine.trim();
+    if (trimmed.isNotEmpty) lines.add((trimmed, lineStart + lead));
+    lineStart += rawLine.length + 1;
+  }
 
   // A marker is the leading token only; its content may be empty (PDF
   // extractors often put "1)" / "a." alone on a line, with the text following).
@@ -78,8 +142,8 @@ List<ParsedQuestion> parseQuizText(String raw) {
   final noteStart = RegExp(r'^(?:note|explanation|rationale|feedback)\b',
       caseSensitive: false);
 
-  final questions = <ParsedQuestion>[];
-  ParsedQuestion? cur;
+  final drafts = <_Draft>[];
+  _Draft? cur;
   // Where subsequent continuation lines append: -1 = stem, 0..3 = option,
   // -2 = ignore (inside a Note/explanation block).
   int target = -1;
@@ -87,22 +151,24 @@ List<ParsedQuestion> parseQuizText(String raw) {
   int nextOpt = 0; // expected next option index 0..3 within current question
 
   void flush() {
-    if (cur != null) questions.add(cur!);
+    if (cur != null) drafts.add(cur!);
     cur = null;
     target = -1;
     nextOpt = 0;
   }
 
-  void append(String text) {
+  void append(String text, int start) {
     if (cur == null || target == -2) return;
+    final q = cur!.q;
     if (target == -1) {
-      cur!.question = '${cur!.question} $text'.trim();
+      q.question = '${q.question} $text'.trim();
     } else {
-      cur!.options[target] = '${cur!.options[target]} $text'.trim();
+      q.options[target] = '${q.options[target]} $text'.trim();
+      cur!.optionRanges[target].add((start, start + text.length));
     }
   }
 
-  for (final line in lines) {
+  for (final (line, start) in lines) {
     // 1) New question — only if the number is the one we expect next (so that
     //    "200", "40." etc. inside prose don't start a bogus question). Allow a
     //    reset to 1 in case numbering restarts per section.
@@ -111,8 +177,8 @@ List<ParsedQuestion> parseQuizText(String raw) {
       final n = int.parse(q.group(1)!);
       if (n == nextQ || (n == 1 && cur != null)) {
         flush();
-        cur = ParsedQuestion(
-            question: q.group(2)!.trim(), options: ['', '', '', '']);
+        cur = _Draft(ParsedQuestion(
+            question: q.group(2)!.trim(), options: ['', '', '', '']));
         target = -1;
         nextQ = n + 1;
         nextOpt = 0;
@@ -124,7 +190,7 @@ List<ParsedQuestion> parseQuizText(String raw) {
       // 2) Answer key line ("Ans: B", "Correct answer: C").
       final ans = ansLine.firstMatch(line);
       if (ans != null) {
-        cur!.correct = ans.group(1)!.toUpperCase();
+        cur!.answerKey = ans.group(1)!.toUpperCase();
         target = -2; // anything trailing the answer is commentary
         continue;
       }
@@ -141,7 +207,12 @@ List<ParsedQuestion> parseQuizText(String raw) {
       if (opt != null) {
         final idx = opt.group(1)!.toUpperCase().codeUnitAt(0) - 65; // 'A' = 65
         if (idx == nextOpt && idx < 4) {
-          cur!.options[idx] = opt.group(2)!.trim();
+          final content = opt.group(2)!;
+          cur!.q.options[idx] = content.trim();
+          // Measure highlight on the option text only, not its "(B)" marker:
+          // admins often highlight just the answer.
+          final contentStart = start + line.length - content.length;
+          cur!.optionRanges[idx].add((contentStart, start + line.length));
           target = idx;
           nextOpt = idx + 1;
           continue;
@@ -150,7 +221,7 @@ List<ParsedQuestion> parseQuizText(String raw) {
     }
 
     // 5) Continuation line for whatever we're currently filling.
-    append(line);
+    append(line, start);
   }
   flush();
 
@@ -161,17 +232,83 @@ List<ParsedQuestion> parseQuizText(String raw) {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  for (final q in questions) {
+  final docHasHighlights = seg.hasHighlights;
+  final result = <ParsedQuestion>[];
+  for (final d in drafts) {
+    final q = d.q;
     q.question = clean(q.question);
     for (var i = 0; i < q.options.length; i++) {
       q.options[i] = clean(q.options[i]);
     }
+    // Keep only plausible questions (a stem + at least two options).
+    if (q.question.isEmpty ||
+        q.options.where((o) => o.isNotEmpty).length < 2) {
+      continue;
+    }
+    _resolveAnswer(d, seg, docHasHighlights);
+    result.add(q);
+  }
+  return result;
+}
+
+/// Share (0..1) of non-space characters in [ranges] that are highlighted.
+double _coverage(HighlightedText t, List<(int, int)> ranges) {
+  var total = 0;
+  var marked = 0;
+  for (final (s, e) in ranges) {
+    for (var i = s; i < e && i < t.text.length; i++) {
+      if (t.text[i].trim().isEmpty) continue;
+      total++;
+      if (t.highlighted[i]) marked++;
+    }
+  }
+  return total == 0 ? 0 : marked / total;
+}
+
+/// Picks the answer from the highlighted option (falling back to an answer
+/// key line), or records why the admin needs to verify it.
+void _resolveAnswer(_Draft d, HighlightedText seg, bool docHasHighlights) {
+  const letters = ['A', 'B', 'C', 'D'];
+  final q = d.q;
+  final strong = <String>[];
+  final weak = <String>[];
+  for (var i = 0; i < 4; i++) {
+    if (q.options[i].isEmpty) continue;
+    final c = _coverage(seg, d.optionRanges[i]);
+    if (c >= _strongOption) {
+      strong.add(letters[i]);
+    } else if (c >= _weakOption) {
+      weak.add(letters[i]);
+    }
+  }
+  final key = d.answerKey;
+
+  void review(String reason) {
+    q.correct = '';
+    q.reviewReason = reason;
   }
 
-  // Keep only plausible questions (a stem + at least two options).
-  return questions
-      .where((q) =>
-          q.question.isNotEmpty &&
-          q.options.where((o) => o.isNotEmpty).length >= 2)
-      .toList();
+  if (strong.length == 1 && weak.isEmpty) {
+    if (key != null && key != strong.single) {
+      review('Option ${strong.single} is highlighted but the answer key says '
+          '$key.');
+    } else {
+      q.correct = strong.single;
+    }
+  } else if (strong.length > 1) {
+    review('Several options look highlighted (${strong.join(', ')}).');
+  } else if (strong.length == 1) {
+    review('Highlight is unclear between '
+        '${[...strong, ...weak].join(' and ')}.');
+  } else if (weak.isNotEmpty) {
+    review(weak.length == 1
+        ? 'Option ${weak.single} looks faintly highlighted.'
+        : 'Options ${weak.join(', ')} look faintly highlighted.');
+  } else if (key != null) {
+    q.correct = key;
+  } else if (docHasHighlights) {
+    review('No highlighted option found.');
+  } else {
+    review('No highlighted answer or answer key found.');
+  }
 }

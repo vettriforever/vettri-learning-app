@@ -45,6 +45,11 @@ class QuizModel {
   /// Full questions (text + options + correct answer) shown in-app.
   final List<QuestionModel> questions;
 
+  /// Paid tests must be bought (Play Billing) before they can be taken;
+  /// [price] is the whole-rupee amount of a `course_tier_<amount>` Play product.
+  final bool isPaid;
+  final double price;
+
   const QuizModel({
     required this.id,
     required this.title,
@@ -57,6 +62,8 @@ class QuizModel {
     this.subCategory = '',
     this.answerKey = const [],
     this.questions = const [],
+    this.isPaid = false,
+    this.price = 0,
   });
 
   /// Total marks across the whole quiz.
@@ -76,6 +83,8 @@ class QuizModel {
       'subCategory': subCategory,
       'answerKey': answerKey.map((e) => e.toMap()).toList(),
       'questions': questions.map((q) => q.toMap()).toList(),
+      'isPaid': isPaid,
+      'price': price,
     };
   }
 
@@ -101,6 +110,8 @@ class QuizModel {
           .map((e) => QuestionModel.fromMap(
               '${e.key}', Map<String, dynamic>.from(e.value as Map)))
           .toList(),
+      isPaid: map['isPaid'] as bool? ?? false,
+      price: (map['price'] as num?)?.toDouble() ?? 0,
     );
   }
 
@@ -116,6 +127,8 @@ class QuizModel {
     String? subCategory,
     List<AnswerEntry>? answerKey,
     List<QuestionModel>? questions,
+    bool? isPaid,
+    double? price,
   }) {
     return QuizModel(
       id: id ?? this.id,
@@ -129,6 +142,8 @@ class QuizModel {
       subCategory: subCategory ?? this.subCategory,
       answerKey: answerKey ?? this.answerKey,
       questions: questions ?? this.questions,
+      isPaid: isPaid ?? this.isPaid,
+      price: price ?? this.price,
     );
   }
 }

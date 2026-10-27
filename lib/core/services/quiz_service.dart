@@ -83,6 +83,8 @@ class QuizService {
     required String category,
     String subCategory = '',
     required List<QuestionModel> questions,
+    bool isPaid = false,
+    double price = 0,
   }) async {
     final quizRef = _firestore.collection('quizzes').doc();
     final quiz = QuizModel(
@@ -95,9 +97,20 @@ class QuizService {
       category: category,
       subCategory: subCategory,
       questions: questions,
+      isPaid: isPaid,
+      price: isPaid ? price : 0,
     );
     await quizRef.set(quiz.toMap());
     return quiz;
+  }
+
+  // Switch a quiz between free and paid (price must be a billing tier).
+  Future<void> updateQuizPricing(String quizId,
+      {required bool isPaid, double price = 0}) async {
+    await _firestore.collection('quizzes').doc(quizId).update({
+      'isPaid': isPaid,
+      'price': isPaid ? price : 0,
+    });
   }
 
   // Save quiz result (with marks)

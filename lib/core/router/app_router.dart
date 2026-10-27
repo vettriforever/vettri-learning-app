@@ -158,7 +158,15 @@ class AppRouter {
                     path: 'pay/:courseId',
                     builder: (context, state) {
                       final courseId = state.pathParameters['courseId']!;
-                      return PlayBillingPaymentScreen(courseId: courseId);
+                      return PlayBillingPaymentScreen(itemId: courseId);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'pay-quiz/:quizId',
+                    builder: (context, state) {
+                      final quizId = state.pathParameters['quizId']!;
+                      return PlayBillingPaymentScreen(
+                          itemId: quizId, isQuiz: true);
                     },
                   ),
                   GoRoute(

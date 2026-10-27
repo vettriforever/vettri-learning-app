@@ -5,6 +5,7 @@ import 'package:rrb_course_app/core/constants/billing_tiers.dart';
 import 'package:rrb_course_app/core/di/providers.dart';
 import 'package:rrb_course_app/core/models/course_model.dart';
 import 'package:rrb_course_app/core/services/firestore_service.dart';
+import 'package:rrb_course_app/features/admin/widgets/play_price_picker.dart';
 
 // ── Category tabs ─────────────────────────────────────────────────────────────
 const _quizCategories = [
@@ -512,27 +513,9 @@ class _QuizFormSheetState extends ConsumerState<_QuizFormSheet> {
             ),
             if (_isPaid) ...[
               const SizedBox(height: 10),
-              DropdownButtonFormField<int>(
+              PlayPricePicker(
                 value: _priceTier,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Price tier',
-                  prefixIcon: Icon(Icons.currency_rupee_rounded),
-                  border: OutlineInputBorder(),
-                ),
-                hint: const Text('Select a price'),
-                items: [
-                  for (final t in kPriceTiers)
-                    DropdownMenuItem(value: t.amount, child: Text(t.label)),
-                ],
                 onChanged: (v) => setState(() => _priceTier = v),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Prices are fixed tiers so they match Google Play Billing '
-                'products. Add new tiers in billing_tiers.dart.',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
             const SizedBox(height: 24),
