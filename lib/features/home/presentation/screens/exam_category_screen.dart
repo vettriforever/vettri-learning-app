@@ -33,14 +33,14 @@ class ExamCategoryScreen extends StatelessWidget {
         title: 'Mock Tests',
         subtitle: 'Practice quizzes',
         gradient: const LinearGradient(colors: [Color(0xFF9C27B0), Color(0xFFBA68C8)]),
-        onTap: () => context.push('/quizzes', extra: {'category': category}),
+        onTap: () => context.push('/category/$category/mock-tests'),
       ),
       _ContentItem(
         icon: Icons.menu_book_rounded,
         title: 'Free Courses',
-        subtitle: 'Explore free content',
+        subtitle: 'PYP questions & free content',
         gradient: const LinearGradient(colors: [Color(0xFF2196F3), Color(0xFF64B5F6)]),
-        onTap: () => context.push('/courses/free', extra: {'category': category}),
+        onTap: () => context.push('/category/$category/free'),
       ),
       _ContentItem(
         icon: Icons.paid_rounded,

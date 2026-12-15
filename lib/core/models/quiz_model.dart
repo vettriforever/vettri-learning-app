@@ -39,6 +39,15 @@ class QuizModel {
   /// RRB / SSC.
   final String subCategory;
 
+  /// SSC / RRB only: 'Maths' | 'Reasoning' for subject tests, empty for PYP.
+  final String subject;
+
+  /// SSC / RRB only: 'Topic wise' | 'Full Test' | 'PYP' (see ExamCatalog).
+  final String testType;
+
+  /// SSC / RRB previous-year papers: the exam folder (e.g. 'NTPC', 'CGL').
+  final String exam;
+
   /// Legacy answer key (older PDF+answer-key quizzes).
   final List<AnswerEntry> answerKey;
 
@@ -60,6 +69,9 @@ class QuizModel {
     this.pdfUrl,
     this.category = '',
     this.subCategory = '',
+    this.subject = '',
+    this.testType = '',
+    this.exam = '',
     this.answerKey = const [],
     this.questions = const [],
     this.isPaid = false,
@@ -81,6 +93,9 @@ class QuizModel {
       'pdfUrl': pdfUrl,
       'category': category,
       'subCategory': subCategory,
+      'subject': subject,
+      'testType': testType,
+      'exam': exam,
       'answerKey': answerKey.map((e) => e.toMap()).toList(),
       'questions': questions.map((q) => q.toMap()).toList(),
       'isPaid': isPaid,
@@ -100,6 +115,9 @@ class QuizModel {
       pdfUrl: map['pdfUrl'] as String?,
       category: map['category'] as String? ?? '',
       subCategory: map['subCategory'] as String? ?? '',
+      subject: map['subject'] as String? ?? '',
+      testType: map['testType'] as String? ?? '',
+      exam: map['exam'] as String? ?? '',
       answerKey: rawKey
           .map((e) => AnswerEntry.fromMap(Map<String, dynamic>.from(e as Map)))
           .toList()
@@ -125,6 +143,9 @@ class QuizModel {
     String? pdfUrl,
     String? category,
     String? subCategory,
+    String? subject,
+    String? testType,
+    String? exam,
     List<AnswerEntry>? answerKey,
     List<QuestionModel>? questions,
     bool? isPaid,
@@ -140,6 +161,9 @@ class QuizModel {
       pdfUrl: pdfUrl ?? this.pdfUrl,
       category: category ?? this.category,
       subCategory: subCategory ?? this.subCategory,
+      subject: subject ?? this.subject,
+      testType: testType ?? this.testType,
+      exam: exam ?? this.exam,
       answerKey: answerKey ?? this.answerKey,
       questions: questions ?? this.questions,
       isPaid: isPaid ?? this.isPaid,

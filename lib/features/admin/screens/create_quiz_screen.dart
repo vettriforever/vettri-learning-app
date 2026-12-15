@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:rrb_course_app/core/constants/exam_catalog.dart';
 import 'package:rrb_course_app/core/di/providers.dart';
 import 'package:rrb_course_app/core/models/quiz_model.dart';
 import 'package:rrb_course_app/core/utils/question_paper_import.dart';
@@ -62,6 +63,12 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
     'Chapter wise Test',
     'Sectional Test',
   ];
+
+  // SSC / RRB placement: subject tests (Maths/Reasoning × Topic wise/Full
+  // Test) or a previous-year paper filed under an exam.
+  String _testType = ExamCatalog.topicWise;
+  String _subject = ExamCatalog.subjects.first;
+  String? _exam;
 
   bool _isPaid = false;
   int? _priceTier; // selected tier amount (₹)
@@ -151,6 +158,13 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
     if (!_formKey.currentState!.validate()) return;
     final marks = int.tryParse(_marksC.text.trim()) ?? 1;
 
+    final usesCatalog = ExamCatalog.usesCatalog(_category);
+    final isPyp = usesCatalog && _testType == ExamCatalog.pyp;
+    if (isPyp && !ExamCatalog.examsFor(_category).contains(_exam)) {
+      _snack('Choose the exam this previous-year paper belongs to.');
+      return;
+    }
+
     if (_isPaid && _priceTier == null) {
       _snack('Choose a price tier for a paid mock test.');
       return;
@@ -196,6 +210,9 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
             duration: int.parse(_durationC.text.trim()),
             category: _category,
             subCategory: _category == 'general_science' ? _subCategory : '',
+            subject: usesCatalog && !isPyp ? _subject : '',
+            testType: usesCatalog ? _testType : '',
+            exam: isPyp ? _exam! : '',
             questions: models,
             isPaid: _isPaid,
             price: (_priceTier ?? 0).toDouble(),
@@ -254,8 +271,46 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
                     value: 'general_science', label: Text('Gen Sci')),
               ],
               selected: {_category},
-              onSelectionChanged: (s) => setState(() => _category = s.first),
+              onSelectionChanged: (s) => setState(() {
+                _category = s.first;
+                _exam = null; // exam lists differ per category
+              }),
             ),
+            if (ExamCatalog.usesCatalog(_category)) ...[
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                      value: ExamCatalog.topicWise, label: Text('Topic wise')),
+                  ButtonSegment(
+                      value: ExamCatalog.fullTest, label: Text('Full Test')),
+                  ButtonSegment(value: ExamCatalog.pyp, label: Text('PYP')),
+                ],
+                selected: {_testType},
+                onSelectionChanged: (s) => setState(() => _testType = s.first),
+              ),
+              const SizedBox(height: 12),
+              if (_testType == ExamCatalog.pyp)
+                DropdownButtonFormField<String>(
+                  key: ValueKey('exam-$_category'),
+                  value: _exam,
+                  decoration: const InputDecoration(
+                      labelText: 'Exam folder (previous year paper)'),
+                  items: ExamCatalog.examsFor(_category)
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _exam = v),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  value: _subject,
+                  decoration: const InputDecoration(labelText: 'Subject'),
+                  items: ExamCatalog.subjects
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _subject = v ?? _subject),
+                ),
+            ],
             if (_category == 'general_science') ...[
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

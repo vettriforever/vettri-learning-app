@@ -1,158 +1,95 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:rrb_course_app/core/constants/exam_catalog.dart';
+import 'package:rrb_course_app/features/home/presentation/widgets/option_list_scaffold.dart';
 
+/// SSC / RRB → Mock Tests: pick a subject (Maths, Reasoning).
 class SubjectScreen extends StatelessWidget {
-  final String examName;
-  final String category;
+  final String category; // 'ssc' or 'rrb'
 
-  const SubjectScreen({
-    super.key,
-    required this.examName,
-    required this.category,
-  });
+  const SubjectScreen({super.key, required this.category});
 
-  LinearGradient get _gradient {
-    if (category == 'ssc') {
-      return const LinearGradient(
-        colors: [Color(0xFF1565C0), Color(0xFF42A5F5)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-    }
-    return const LinearGradient(
-      colors: [Color(0xFF2E7D32), Color(0xFF66BB6A)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    );
-  }
+  static const _style = {
+    'Maths': (Icons.calculate_rounded, Color(0xFF1565C0), Color(0xFF42A5F5)),
+    'Reasoning': (
+      Icons.psychology_rounded,
+      Color(0xFF6A1B9A),
+      Color(0xFFAB47BC)
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    const subjects = [
-      _SubjectItem('Maths', Icons.calculate_rounded,
-          Color(0xFF1565C0), Color(0xFF42A5F5)),
-      _SubjectItem('Reasoning', Icons.psychology_rounded,
-          Color(0xFF6A1B9A), Color(0xFFAB47BC)),
-      _SubjectItem('PYQ Full Test', Icons.assignment_rounded,
-          Color(0xFFE65100), Color(0xFFFF7043)),
+    final items = [
+      for (final subject in ExamCatalog.subjects)
+        OptionItem(
+          title: subject,
+          subtitle: 'Topic wise & full tests',
+          icon: _style[subject]?.$1 ?? Icons.quiz_rounded,
+          colorStart: _style[subject]?.$2 ?? const Color(0xFF9C27B0),
+          colorEnd: _style[subject]?.$3 ?? const Color(0xFFBA68C8),
+          onTap: () =>
+              context.push('/category/$category/mock-tests/$subject'),
+        ),
+      // Catch-all so tests created before subjects existed stay reachable.
+      OptionItem(
+        title: 'All Mock Tests',
+        subtitle: 'Every ${category.toUpperCase()} test',
+        icon: Icons.list_alt_rounded,
+        colorStart: const Color(0xFFE65100),
+        colorEnd: const Color(0xFFFF7043),
+        onTap: () => context.push('/quizzes', extra: {'category': category}),
+      ),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(examName),
-        backgroundColor: _gradient.colors.first,
-        foregroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            decoration: BoxDecoration(gradient: _gradient),
-            child: Text(
-              'Select a subject to begin',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-          ),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(20),
-              itemCount: subjects.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                final subject = subjects[index];
-                return _SubjectCard(
-                  subject: subject,
-                  onTap: () => context.push(
-                    '/quizzes',
-                    extra: {
-                      'exam': examName,
-                      'subject': subject.name,
-                      'category': category,
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+    return OptionListScaffold(
+      title: '${category.toUpperCase()} Mock Tests',
+      headline: 'Select a subject to begin',
+      gradient: categoryGradient(category),
+      items: items,
     );
   }
 }
 
-class _SubjectItem {
-  final String name;
-  final IconData icon;
-  final Color colorStart;
-  final Color colorEnd;
-  const _SubjectItem(this.name, this.icon, this.colorStart, this.colorEnd);
-}
+/// SSC / RRB → Mock Tests → subject: pick Topic wise or Full Test.
+class TestTypeScreen extends StatelessWidget {
+  final String category;
+  final String subject;
 
-class _SubjectCard extends StatelessWidget {
-  final _SubjectItem subject;
-  final VoidCallback onTap;
-
-  const _SubjectCard({required this.subject, required this.onTap});
+  const TestTypeScreen(
+      {super.key, required this.category, required this.subject});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final gradient = LinearGradient(
-      colors: [subject.colorStart, subject.colorEnd],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    );
+    void open(String testType) => context.push('/quizzes', extra: {
+          'category': category,
+          'subject': subject,
+          'testType': testType,
+          'title': '$subject · $testType',
+        });
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          decoration: BoxDecoration(
-            gradient: gradient,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: subject.colorStart.withValues(alpha: 0.35),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(subject.icon, color: Colors.white, size: 30),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Text(
-                  subject.name,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const Icon(Icons.arrow_forward_ios_rounded,
-                  color: Colors.white, size: 20),
-            ],
-          ),
+    return OptionListScaffold(
+      title: '${category.toUpperCase()} $subject',
+      headline: 'Choose a test type',
+      gradient: categoryGradient(category),
+      items: [
+        OptionItem(
+          title: 'Topic wise',
+          subtitle: 'Practice one topic at a time',
+          icon: Icons.category_rounded,
+          colorStart: const Color(0xFF2E7D32),
+          colorEnd: const Color(0xFF66BB6A),
+          onTap: () => open(ExamCatalog.topicWise),
         ),
-      ),
+        OptionItem(
+          title: 'Full Test',
+          subtitle: 'Complete $subject section tests',
+          icon: Icons.assignment_turned_in_rounded,
+          colorStart: const Color(0xFFE65100),
+          colorEnd: const Color(0xFFFF7043),
+          onTap: () => open(ExamCatalog.fullTest),
+        ),
+      ],
     );
   }
 }

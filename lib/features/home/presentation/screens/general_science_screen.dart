@@ -71,7 +71,7 @@ class GeneralScienceScreen extends StatelessWidget {
                     '/quizzes',
                     extra: {
                       'category': 'general_science',
-                      'testType': item.name,
+                      'subCategory': item.name,
                     },
                   ),
                 );

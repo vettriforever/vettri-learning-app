@@ -14,6 +14,7 @@ import 'package:rrb_course_app/features/courses/presentation/screens/course_deta
 import 'package:rrb_course_app/features/courses/presentation/screens/course_list_screen.dart';
 import 'package:rrb_course_app/features/courses/presentation/screens/pdf_viewer_screen.dart';
 import 'package:rrb_course_app/features/home/presentation/screens/exam_category_screen.dart';
+import 'package:rrb_course_app/features/home/presentation/screens/free_course_screen.dart';
 import 'package:rrb_course_app/features/home/presentation/screens/general_science_screen.dart';
 import 'package:rrb_course_app/features/home/presentation/screens/help_screen.dart';
 import 'package:rrb_course_app/features/home/presentation/screens/home_screen.dart';
@@ -176,9 +177,11 @@ class AppRouter {
                           state.extra as Map<String, dynamic>? ?? {};
                       return QuizListScreen(
                         category: extra['category'] as String? ?? '',
-                        subCategory: (extra['subCategory'] ??
-                                extra['testType']) as String? ??
-                            '',
+                        subCategory: extra['subCategory'] as String? ?? '',
+                        subject: extra['subject'] as String? ?? '',
+                        testType: extra['testType'] as String? ?? '',
+                        exam: extra['exam'] as String? ?? '',
+                        title: extra['title'] as String? ?? '',
                       );
                     },
                   ),
@@ -188,16 +191,30 @@ class AppRouter {
                       final category = state.pathParameters['category']!;
                       return ExamCategoryScreen(category: category);
                     },
-                  ),
-                  GoRoute(
-                    path: 'exam/:exam',
-                    builder: (context, state) {
-                      final extra = state.extra as Map<String, dynamic>? ?? {};
-                      return SubjectScreen(
-                        examName: extra['examName'] ?? state.pathParameters['exam']!,
-                        category: extra['category'] ?? 'rrb',
-                      );
-                    },
+                    routes: [
+                      GoRoute(
+                        path: 'mock-tests',
+                        builder: (context, state) => SubjectScreen(
+                            category: state.pathParameters['category']!),
+                      ),
+                      GoRoute(
+                        path: 'mock-tests/:subject',
+                        builder: (context, state) => TestTypeScreen(
+                          category: state.pathParameters['category']!,
+                          subject: state.pathParameters['subject']!,
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'free',
+                        builder: (context, state) => FreeCourseScreen(
+                            category: state.pathParameters['category']!),
+                      ),
+                      GoRoute(
+                        path: 'pyp',
+                        builder: (context, state) => PypExamScreen(
+                            category: state.pathParameters['category']!),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'general-science',

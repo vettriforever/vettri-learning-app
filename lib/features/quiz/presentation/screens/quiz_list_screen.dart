@@ -12,7 +12,23 @@ class QuizListScreen extends ConsumerStatefulWidget {
   /// Initial General-Science sub-category to filter by (optional).
   final String subCategory;
 
-  const QuizListScreen({super.key, this.category = '', this.subCategory = ''});
+  /// SSC / RRB filters (see ExamCatalog); empty means "any".
+  final String subject;
+  final String testType;
+  final String exam;
+
+  /// Overrides the default category-based title when non-empty.
+  final String title;
+
+  const QuizListScreen({
+    super.key,
+    this.category = '',
+    this.subCategory = '',
+    this.subject = '',
+    this.testType = '',
+    this.exam = '',
+    this.title = '',
+  });
 
   @override
   ConsumerState<QuizListScreen> createState() => _QuizListScreenState();
@@ -30,6 +46,7 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
   }
 
   String get _titleText {
+    if (widget.title.isNotEmpty) return widget.title;
     switch (widget.category) {
       case 'rrb':
         return 'RRB Mock Tests';
@@ -107,6 +124,20 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                       quizzes = quizzes
                           .where((q) => q.category == widget.category)
                           .toList();
+                    }
+                    if (widget.subject.isNotEmpty) {
+                      quizzes = quizzes
+                          .where((q) => q.subject == widget.subject)
+                          .toList();
+                    }
+                    if (widget.testType.isNotEmpty) {
+                      quizzes = quizzes
+                          .where((q) => q.testType == widget.testType)
+                          .toList();
+                    }
+                    if (widget.exam.isNotEmpty) {
+                      quizzes =
+                          quizzes.where((q) => q.exam == widget.exam).toList();
                     }
 
                     // Sub-category chips (General Science only).
@@ -190,7 +221,10 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                                       duration: q.duration,
                                       tag: _isGeneral
                                           ? q.subCategory
-                                          : q.category,
+                                          : widget.subject.isNotEmpty ||
+                                                  widget.exam.isNotEmpty
+                                              ? ''
+                                              : q.category,
                                       description: q.description.isEmpty
                                           ? '${q.totalMarks} marks'
                                           : q.description,

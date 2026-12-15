@@ -279,7 +279,7 @@ class _SectionCard extends StatelessWidget {
                 item: items[index],
                 sectionColor: section.color,
                 onEdit: () => _showUploadForm(context, items[index]),
-                onDelete: () => _confirmDelete(context, items[index].id),
+                onDelete: () => _confirmDelete(context, items[index]),
               ),
             ),
         ],
@@ -302,20 +302,20 @@ class _SectionCard extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, String id) {
+  void _confirmDelete(BuildContext context, CourseModel item) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Delete'),
-        content: const Text('This cannot be undone.'),
+        content: Text('Delete "${item.title}"? This cannot be undone.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Cancel')),
           FilledButton(
             onPressed: () async {
-              await firestore.deleteCourse(id);
+              await firestore.deleteCourse(item.id);
               if (context.mounted) Navigator.pop(ctx);
             },
             style: FilledButton.styleFrom(
@@ -922,6 +922,11 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
                 status: _uploadStatus,
                 progress: _uploadProgress,
                 onTap: _pickAndUpload,
+                onRemove: () => setState(() {
+                  _urlC.clear();
+                  _uploadStatus = '';
+                  _uploadProgress = 0;
+                }),
               ),
               const SizedBox(height: 14),
             ] else ...[
@@ -959,11 +964,56 @@ class _UploadFormSheetState extends ConsumerState<_UploadFormSheet> {
                 ),
               ],
             ),
+            if (_isEdit) ...[
+              const SizedBox(height: 4),
+              TextButton.icon(
+                onPressed: _isLoading ? null : _deleteExisting,
+                icon: const Icon(Icons.delete_forever_rounded),
+                label: Text('Delete this ${_type.toUpperCase()}'),
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+              ),
+            ],
             const SizedBox(height: 8),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _deleteExisting() async {
+    final item = widget.existing!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete'),
+        content: Text('Delete "${item.title}"? Students will no longer see it. '
+            'This cannot be undone.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      await widget.firestore.deleteCourse(item.id);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Delete failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 }
 
@@ -1072,6 +1122,7 @@ class _UploadRow extends StatelessWidget {
   final String status;
   final double progress; // 0.0–1.0 during upload
   final VoidCallback onTap;
+  final VoidCallback onRemove;
 
   const _UploadRow({
     required this.type,
@@ -1080,6 +1131,7 @@ class _UploadRow extends StatelessWidget {
     required this.status,
     required this.progress,
     required this.onTap,
+    required this.onRemove,
   });
 
   @override
@@ -1134,9 +1186,12 @@ class _UploadRow extends StatelessWidget {
                         color: color, fontWeight: FontWeight.bold, fontSize: 13),
                   )
                 else if (hasUrl)
-                  GestureDetector(
-                    onTap: urlController.clear,
-                    child: const Icon(Icons.close, size: 18, color: Colors.grey),
+                  IconButton(
+                    tooltip: 'Remove ${type.toUpperCase()}',
+                    onPressed: onRemove,
+                    icon: const Icon(Icons.delete_outline,
+                        size: 20, color: Colors.red),
+                    visualDensity: VisualDensity.compact,
                   ),
               ],
             ),
