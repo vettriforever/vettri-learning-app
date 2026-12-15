@@ -23,6 +23,12 @@ class AnswerEntry {
       );
 }
 
+/// Test languages offered to admins (upload) and students (filter).
+const Map<String, String> kQuizLanguages = {
+  'en': 'English',
+  'ta': 'தமிழ் (Tamil)',
+};
+
 class QuizModel {
   final String id;
   final String title;
@@ -48,6 +54,10 @@ class QuizModel {
   /// SSC / RRB previous-year papers: the exam folder (e.g. 'NTPC', 'CGL').
   final String exam;
 
+  /// Language of the test: 'en' (English) | 'ta' (Tamil). Tests saved before
+  /// this field existed are treated as English.
+  final String language;
+
   /// Legacy answer key (older PDF+answer-key quizzes).
   final List<AnswerEntry> answerKey;
 
@@ -72,6 +82,7 @@ class QuizModel {
     this.subject = '',
     this.testType = '',
     this.exam = '',
+    this.language = 'en',
     this.answerKey = const [],
     this.questions = const [],
     this.isPaid = false,
@@ -96,6 +107,7 @@ class QuizModel {
       'subject': subject,
       'testType': testType,
       'exam': exam,
+      'language': language,
       'answerKey': answerKey.map((e) => e.toMap()).toList(),
       'questions': questions.map((q) => q.toMap()).toList(),
       'isPaid': isPaid,
@@ -118,6 +130,9 @@ class QuizModel {
       subject: map['subject'] as String? ?? '',
       testType: map['testType'] as String? ?? '',
       exam: map['exam'] as String? ?? '',
+      language: kQuizLanguages.containsKey(map['language'])
+          ? map['language'] as String
+          : 'en',
       answerKey: rawKey
           .map((e) => AnswerEntry.fromMap(Map<String, dynamic>.from(e as Map)))
           .toList()
@@ -146,6 +161,7 @@ class QuizModel {
     String? subject,
     String? testType,
     String? exam,
+    String? language,
     List<AnswerEntry>? answerKey,
     List<QuestionModel>? questions,
     bool? isPaid,
@@ -164,6 +180,7 @@ class QuizModel {
       subject: subject ?? this.subject,
       testType: testType ?? this.testType,
       exam: exam ?? this.exam,
+      language: language ?? this.language,
       answerKey: answerKey ?? this.answerKey,
       questions: questions ?? this.questions,
       isPaid: isPaid ?? this.isPaid,

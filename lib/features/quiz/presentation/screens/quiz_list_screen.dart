@@ -36,6 +36,7 @@ class QuizListScreen extends ConsumerStatefulWidget {
 
 class _QuizListScreenState extends ConsumerState<QuizListScreen> {
   late String _genSub; // 'all' or a specific sub-category
+  String _language = 'all'; // 'all' or a key of kQuizLanguages
 
   bool get _isGeneral => widget.category == 'general_science';
 
@@ -156,9 +157,46 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                       }
                     }
 
+                    if (_language != 'all') {
+                      quizzes = quizzes
+                          .where((q) => q.language == _language)
+                          .toList();
+                    }
+
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        SizedBox(
+                          height: 44,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 20),
+                            children: [
+                              Center(
+                                child: Icon(Icons.translate_rounded,
+                                    size: 20,
+                                    color: theme.colorScheme.primary),
+                              ),
+                              const SizedBox(width: 8),
+                              _FilterChip(
+                                label: 'All languages',
+                                selected: _language == 'all',
+                                onTap: () =>
+                                    setState(() => _language = 'all'),
+                              ),
+                              for (final l in kQuizLanguages.entries) ...[
+                                const SizedBox(width: 8),
+                                _FilterChip(
+                                  label: l.value,
+                                  selected: _language == l.key,
+                                  onTap: () =>
+                                      setState(() => _language = l.key),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                         if (_isGeneral && subs.isNotEmpty)
                           SizedBox(
                             height: 44,
@@ -217,6 +255,9 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                                       price: q.price,
                                       locked: locked,
                                       title: q.title,
+                                      language: q.language == 'ta'
+                                          ? 'தமிழ்'
+                                          : 'English',
                                       questions: q.totalQuestions,
                                       duration: q.duration,
                                       tag: _isGeneral
@@ -267,6 +308,7 @@ class _FilterChip extends StatelessWidget {
 
 class _QuizCard extends StatelessWidget {
   final String title;
+  final String language;
   final int questions;
   final int duration;
   final String description;
@@ -278,6 +320,7 @@ class _QuizCard extends StatelessWidget {
 
   const _QuizCard({
     required this.title,
+    required this.language,
     required this.questions,
     required this.duration,
     required this.description,
@@ -358,7 +401,8 @@ class _QuizCard extends StatelessWidget {
                           style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant)),
                       const SizedBox(height: 8),
-                      Row(
+                      Wrap(
+                        runSpacing: 6,
                         children: [
                           _InfoChip(
                               icon: Icons.help_outline, label: '$questions Q'),
@@ -366,6 +410,9 @@ class _QuizCard extends StatelessWidget {
                           _InfoChip(
                               icon: Icons.timer_outlined,
                               label: '$duration min'),
+                          const SizedBox(width: 8),
+                          _InfoChip(
+                              icon: Icons.translate_rounded, label: language),
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(

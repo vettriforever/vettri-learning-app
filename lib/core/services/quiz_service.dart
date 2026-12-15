@@ -85,6 +85,7 @@ class QuizService {
     String subject = '',
     String testType = '',
     String exam = '',
+    String language = 'en',
     required List<QuestionModel> questions,
     bool isPaid = false,
     double price = 0,
@@ -102,6 +103,7 @@ class QuizService {
       subject: subject,
       testType: testType,
       exam: exam,
+      language: language,
       questions: questions,
       isPaid: isPaid,
       price: isPaid ? price : 0,
@@ -110,12 +112,14 @@ class QuizService {
     return quiz;
   }
 
-  // Switch a quiz between free and paid (price must be a billing tier).
+  // Switch a quiz between free and paid (price must be a billing tier), and
+  // optionally change its language ('en' | 'ta').
   Future<void> updateQuizPricing(String quizId,
-      {required bool isPaid, double price = 0}) async {
+      {required bool isPaid, double price = 0, String? language}) async {
     await _firestore.collection('quizzes').doc(quizId).update({
       'isPaid': isPaid,
       'price': isPaid ? price : 0,
+      if (language != null) 'language': language,
     });
   }
 
@@ -163,10 +167,19 @@ class QuizService {
 
   // Delete quiz
   Future<void> deleteQuiz(String quizId) async {
-    final questions = await _firestore.collection('quizzes').doc(quizId).collection('questions').get();
-    for (final doc in questions.docs) {
-      await doc.reference.delete();
-    }
-    await _firestore.collection('quizzes').doc(quizId).delete();
+    final quizRef = _firestore.collection('quizzes').doc(quizId);
+    // Delete the quiz itself first: PDF/imported mock tests keep their
+    // questions inline, so this is all most quizzes need.
+    await quizRef.delete();
+    // Best-effort cleanup of the legacy `questions` subcollection (manual
+    // quizzes). A failure here must not block the delete above.
+    try {
+      final questions = await quizRef.collection('questions').get();
+      final batch = _firestore.batch();
+      for (final doc in questions.docs) {
+        batch.delete(doc.reference);
+      }
+      if (questions.docs.isNotEmpty) await batch.commit();
+    } catch (_) {}
   }
 }

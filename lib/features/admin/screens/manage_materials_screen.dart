@@ -302,8 +302,9 @@ class _SectionCard extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, CourseModel item) {
-    showDialog(
+  Future<void> _confirmDelete(BuildContext context, CourseModel item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -311,13 +312,10 @@ class _SectionCard extends StatelessWidget {
         content: Text('Delete "${item.title}"? This cannot be undone.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancel')),
           FilledButton(
-            onPressed: () async {
-              await firestore.deleteCourse(item.id);
-              if (context.mounted) Navigator.pop(ctx);
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
                 backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: const Text('Delete'),
@@ -325,6 +323,14 @@ class _SectionCard extends StatelessWidget {
         ],
       ),
     );
+    if (ok != true) return;
+    try {
+      await firestore.deleteCourse(item.id);
+      messenger.showSnackBar(SnackBar(content: Text('Deleted "${item.title}"')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+          content: Text('Delete failed: $e'), backgroundColor: Colors.red));
+    }
   }
 }
 
@@ -464,8 +470,11 @@ class _QuizSectionCard extends ConsumerWidget {
     );
   }
 
-  void _confirmDeleteQuiz(BuildContext context, WidgetRef ref, QuizModel quiz) {
-    showDialog(
+  Future<void> _confirmDeleteQuiz(
+      BuildContext context, WidgetRef ref, QuizModel quiz) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final quizService = ref.read(quizServiceProvider);
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -473,13 +482,10 @@ class _QuizSectionCard extends ConsumerWidget {
         content: Text('Delete "${quiz.title}"? This cannot be undone.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancel')),
           FilledButton(
-            onPressed: () async {
-              await ref.read(quizServiceProvider).deleteQuiz(quiz.id);
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
                 backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: const Text('Delete'),
@@ -487,6 +493,14 @@ class _QuizSectionCard extends ConsumerWidget {
         ],
       ),
     );
+    if (ok != true) return;
+    try {
+      await quizService.deleteQuiz(quiz.id);
+      messenger.showSnackBar(SnackBar(content: Text('Deleted "${quiz.title}"')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+          content: Text('Delete failed: $e'), backgroundColor: Colors.red));
+    }
   }
 }
 
@@ -532,6 +546,8 @@ class _QuizTile extends StatelessWidget {
             _Chip('${quiz.totalQuestions} Qs', sectionColor),
             const SizedBox(width: 6),
             _Chip('${quiz.duration} min', Colors.blueGrey),
+            const SizedBox(width: 6),
+            _Chip(quiz.language == 'ta' ? 'தமிழ்' : 'EN', Colors.indigo),
             const SizedBox(width: 6),
             _Chip(quizPriceLabel(quiz),
                 quiz.isPaid ? Colors.green.shade700 : Colors.grey.shade600),

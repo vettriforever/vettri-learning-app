@@ -85,6 +85,13 @@ service cloud.firestore {
 
       // Only admins create/edit/delete quizzes.
       allow create, update, delete: if isAdmin();
+
+      // Questions of manually created quizzes. Rules don't cascade to
+      // subcollections, so without this every read/write here was denied.
+      match /questions/{questionId} {
+        allow read: if isSignedIn();
+        allow create, update, delete: if isAdmin();
+      }
     }
 
     // =========================

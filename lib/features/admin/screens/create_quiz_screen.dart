@@ -70,6 +70,9 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
   String _subject = ExamCatalog.subjects.first;
   String? _exam;
 
+  // Test language ('en' | 'ta'); admin must pick one before saving.
+  String? _language;
+
   bool _isPaid = false;
   int? _priceTier; // selected tier amount (₹)
 
@@ -165,6 +168,11 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
       return;
     }
 
+    if (_language == null) {
+      _snack('Choose the test language (English or Tamil).');
+      return;
+    }
+
     if (_isPaid && _priceTier == null) {
       _snack('Choose a price tier for a paid mock test.');
       return;
@@ -213,6 +221,7 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
             subject: usesCatalog && !isPyp ? _subject : '',
             testType: usesCatalog ? _testType : '',
             exam: isPyp ? _exam! : '',
+            language: _language!,
             questions: models,
             isPaid: _isPaid,
             price: (_priceTier ?? 0).toDouble(),
@@ -323,6 +332,20 @@ class _CreateQuizScreenState extends ConsumerState<CreateQuizScreen> {
                     setState(() => _subCategory = v ?? _subCategory),
               ),
             ],
+            const SizedBox(height: 16),
+            Text('Test language',
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              emptySelectionAllowed: true,
+              segments: kQuizLanguages.entries
+                  .map((e) => ButtonSegment(value: e.key, label: Text(e.value)))
+                  .toList(),
+              selected: {if (_language != null) _language!},
+              onSelectionChanged: (s) =>
+                  setState(() => _language = s.isEmpty ? null : s.first),
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
